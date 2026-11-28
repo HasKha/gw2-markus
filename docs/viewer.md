@@ -43,7 +43,8 @@ src/viewer/
                  pack_folder (our folder kept in line with the installed packs: listing, reloading
                  what was written, downloads put in place, deletes), catalog (the public pack
                  catalog), downloads (its downloads), library (the catalog as a session uses it),
-                 blish_import (what Blish HUD's Pathing has: packs, category choices, Storage, timers)
+                 pack_import (what Blish HUD, TaimiHUD or Taquito has: packs, category choices, Storage,
+                 timers)
   live/          the packs made something to draw: bake (pack::Pack -> resolved attributes, grouped
                  by map id), effective_values (what the bake reads: each category's values resolved
                  once, by slots fixed at compile time), runtime (the live map: visibility, fades, behavior state, markers
@@ -237,11 +238,15 @@ Pathing's FlatMap and `RenderToMiniMap`, in `map.*` and `map_scene.*`.
 
 ## Packs
 
-- **Our folder only**, `addons/<addon>/packs/`. Blish HUD's `markers/` is imported, not drawn from, or every
-  marker shows twice while Blish HUD runs.
-- **The import** (`blish_import.*`) is offered on the first load and from the options. It copies packs (one
-  ours has as new or newer is kept), category choices, Storage and timers. A category choice is kept as
-  Pathing made it, since the pack may not be loaded yet to say what its default is.
+- **Our folder only**, `addons/<addon>/packs/`. Blish HUD's `markers/`, TaimiHUD's `Taimi/pathing/` and
+  Taquito's `TacoPacks/` are imported, not drawn from, or every marker shows twice while the other runs.
+- **The import** (`pack_import.*`) is offered on the first load, for Blish HUD or else the first other source
+  with anything, and from the options; its window's *Import from* picks the source. It copies packs (one ours
+  has as new or newer is kept), category choices, Storage and timers, as far as the source has them. Pathing
+  and TaimiHUD store only choices that differ from the pack's default, and those are kept as made, since the
+  pack may not be loaded yet to say what its default is. Taquito stores every category, so its choices are
+  checked against the copied pack's defaults during the import. TaimiHUD names a pack after its repository,
+  and it is copied under the catalog's name for the one package from that repository, so Keep updated knows it.
 - **The catalog** is `https://mp-repo.blishhud.com/repo.json`, asked once at load. A `FileName` that is not a
   bare `.zip` or `.taco` name is left out.
 - **A package's copy on disk** is the pack whose file name, less extension, is the package's; stale when the

@@ -177,13 +177,13 @@ void Session::drawOptionsPage() {
         ImGui::SameLine();
         if (ui::style::button(reload.c_str(), true, width)) pack_folder.reload(&installed);
         if (pack_folder.loading()) ImGui::Text("%s", pack_folder.loadingStatus(installed).c_str());
-        if (ImGui::Button(ui::fonts::label(ICON_FA_FILE_IMPORT, "Import from Blish HUD...").c_str())) {
-            // Reads again what Blish HUD has now: the window opens once the worker has read it
-            // (drawImport).
+        if (ImGui::Button(ui::fonts::label(ICON_FA_FILE_IMPORT, "Import Marker Packs...").c_str())) {
+            // Reads again what the source last picked has now: the window opens once the worker
+            // has read it (drawImport).
             if (importer.running()) {
                 windows.import = true;
             } else {
-                importer.findOnWorker(registry::blishMarkersFolder(), &jobs);
+                importer.findOnWorker(import_choices.source, importPlaces(), &jobs);
             }
         }
         ImGui::TreePop();

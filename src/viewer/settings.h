@@ -10,7 +10,7 @@ namespace viewer::settings {
 constexpr const char* FILE_NAME = "viewer.json";
 
 struct Settings {
-    // The Blish HUD import has been offered: it opens by itself on the first load only.
+    // The pack import has been offered: it opens by itself on the first load only.
     bool import_offered = false;
 
     // Whether packs' Lua scripts run: Pathing's "Enable Lua Scripts", on by default as there.

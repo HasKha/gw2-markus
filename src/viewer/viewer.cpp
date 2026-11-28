@@ -36,9 +36,9 @@
 #include "viewer/maps/map.h"
 #include "viewer/maps/map_scene.h"
 #include "viewer/maps/maps.h"
-#include "viewer/packs/blish_import.h"
 #include "viewer/packs/library.h"
 #include "viewer/packs/pack_folder.h"
+#include "viewer/packs/pack_import.h"
 #include "viewer/packs/registry.h"
 #include "viewer/render/good_render.h"
 #include "viewer/render/overlay.h"
@@ -171,7 +171,7 @@ Session::Session(AddonAPI* nexus, Mumble::Data* mumble)
     // Before anything reads from it. The editor asked for the folder already, so Nexus has made
     // it, but reads nothing from it before Open Editor.
     if (!folder.empty()) {
-        const std::filesystem::path addons = (folder.has_filename() ? folder : folder.parent_path()).parent_path();
+        addons = (folder.has_filename() ? folder : folder.parent_path()).parent_path();
         const std::string error = store::adoptFolder(addons / OLD_ADDON_FOLDER, folder);
         if (!error.empty()) api->Log(ELogLevel_WARNING, ADDON_NAME, error.c_str());
     }
@@ -207,11 +207,19 @@ Session::Session(AddonAPI* nexus, Mumble::Data* mumble)
 
     library.open(inFolder(catalog::STATE_FILE_NAME), &jobs);
     pack_folder.open(inFolder(PACKS_FOLDER), &jobs, api);
-    // Offered once, by itself, when Blish HUD has anything to bring.
+    // Offered once, by itself, when another overlay has anything to bring: Blish HUD's, or the
+    // first of the others that has.
     if (!persisted.import_offered) {
-        importer.find(registry::blishMarkersFolder());
+        for (const pack_import::Source source : pack_import::kSources) {
+            importer.find(source, importPlaces());
+            if (!importer.found().empty()) break;
+        }
         windows.import = !importer.found().empty();
-        if (!windows.import) persisted.import_offered = true;
+        if (windows.import) {
+            import_choices.source = importer.found().source;
+        } else {
+            persisted.import_offered = true;
+        }
     }
 }
 
@@ -322,6 +330,10 @@ void Session::drawItems(bool separator) {
 // `name` in our folder, or nothing while there is no folder.
 std::filesystem::path Session::inFolder(const std::filesystem::path& name) const {
     return folder.empty() ? folder : folder / name;
+}
+
+pack_import::Places Session::importPlaces() const {
+    return {registry::blishMarkersFolder(), addons};
 }
 
 // Writes `persisted` as it is now, on the worker: whether it landed, which only the API key's
@@ -643,29 +655,38 @@ void Session::drawCatalog() {
 
 void Session::drawImport() {
     if (importer.takeFound()) {
-        import_choices = {};
+        import_choices.packs.clear();
         windows.import = true;
     }
 
-    // Once the copy is done: Pathing's states into ours, written at once, and the new packs loaded.
-    if (const std::optional<blish_import::Importer::Done> done = importer.finish()) {
+    // Once the copy is done: the source's states into ours, written at once, and the new packs
+    // loaded.
+    if (const std::optional<pack_import::Importer::Done> done = importer.finish()) {
         for (const auto& [id, on] : done->states.categories) states.categories.remember(id, on);
         for (const auto& [key, value] : done->states.storage) states.storage.upsert(key, value);
         states.timers.merge(done->timers);
         saveStates();
         for (const std::string& error : done->copied.errors)
-            api->Log(ELogLevel_WARNING, ADDON_NAME, ("Blish HUD import: " + error).c_str());
+            api->Log(ELogLevel_WARNING, ADDON_NAME, (std::string(pack_import::label(done->states.source)) + " import: " + error).c_str());
         pack_folder.rescan();
     }
 
     const bool was_open = windows.import;
-    const ui::import_window::Answer answer =
-        ui::import_window::draw(importer.found(), &import_choices, importer.status(), importer.running(), &windows.import);
+    const ui::import_window::Answer answer = ui::import_window::draw(
+        importer.found(),
+        &import_choices,
+        importer.status(),
+        importer.running(),
+        importer.finding(),
+        &windows.import);
+    if (answer == ui::import_window::Answer::Find) importer.findOnWorker(import_choices.source, importPlaces(), &jobs);
     if (answer == ui::import_window::Answer::Import) {
-        const std::vector<std::filesystem::path>& found = importer.found().packs;
-        std::vector<std::filesystem::path> chosen;
+        // Named as the catalog names them where it can say, so Keep updated knows them.
+        const std::vector<pack_import::Found::Pack>& found = importer.found().packs;
+        std::vector<pack_import::Copy> chosen;
         for (size_t i = 0; i < found.size(); ++i) {
-            if (i < import_choices.packs.size() && import_choices.packs[i]) chosen.push_back(found[i]);
+            if (i < import_choices.packs.size() && import_choices.packs[i])
+                chosen.push_back({found[i].path, pack_import::importedName(found[i], library.packages())});
         }
         importer.start(std::move(chosen), pack_folder.folder());
     }

@@ -27,9 +27,9 @@
 #include "viewer/gw2_api/api_key.h"
 #include "viewer/live/runtime.h"
 #include "viewer/maps/maps.h"
-#include "viewer/packs/blish_import.h"
 #include "viewer/packs/library.h"
 #include "viewer/packs/pack_folder.h"
+#include "viewer/packs/pack_import.h"
 #include "viewer/render/good_render.h"
 #include "viewer/render/recycled.h"
 #include "viewer/render/scene.h"
@@ -169,6 +169,8 @@ private:
     void showInNexusMenu(bool show);
     void showIcon(bool show);
     std::filesystem::path inFolder(const std::filesystem::path& name) const;
+    // Where the overlays an import reads from keep what they have.
+    pack_import::Places importPlaces() const;
     std::future<bool> saveSettings();
     void saveStates();
     bool setClipboard(const std::string& text, const std::string& message);
@@ -195,6 +197,7 @@ private:
     // Read for its Scaling and IsGameplay only: its Width and Height go stale (see gameCamera).
     const NexusLinkData* nexus_link = nullptr;
     std::filesystem::path folder;
+    std::filesystem::path addons; // the game's addons folder, ours' parent; empty with no folder
     // The game's device, which our font's atlas is uploaded to. Taken from Nexus's swap chain once
     // there is one.
     Microsoft::WRL::ComPtr<ID3D11Device> font_device;
@@ -238,8 +241,8 @@ private:
     bool scripts_stale = true;
 
     catalog::Library library;
-    // The Blish HUD import, and what the player chose to bring.
-    blish_import::Importer importer;
+    // The import from another overlay, and what the player chose to bring.
+    pack_import::Importer importer;
     ui::import_window::Choices import_choices;
 
     Recycled<Scene> scenes;

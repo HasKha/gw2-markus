@@ -61,7 +61,7 @@ is handed, and `test/viewer/test_camera.h` is a camera with hand-written project
 | `map_test.cpp`, `map_scene_test.cpp` | the projection against Queensdale's rectangles; the map scene over a square whose continent units are metres |
 | `catalog_test.cpp` | the catalog and downloads against a local fetch |
 | `edited_test.cpp` | the editor's pack as a live map: revisions, eye toggles, deferred trail reads, picking |
-| `blish_import_test.cpp` | a Blish HUD markers folder laid out as Pathing does |
+| `pack_import_test.cpp` | Blish HUD's, TaimiHUD's and Taquito's folders laid out as each lays them out |
 | `http_test.cpp` | cancelling a request against a localhost server that never answers |
 | `selection_test.cpp`, `trail_test.cpp` | the editor's click rules, pruning, both selections; trails and renaming `traildata` |
 
