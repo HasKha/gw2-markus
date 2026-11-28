@@ -196,7 +196,8 @@ Pathing's `Behavior/`, as plain functions over the live map in `behaviors/`.
   festival, once per load. None is on until the answer.
 - **`schedule` is a subset of Cronos**: no `L`, `W` or `#`, which no pack uses.
 - **Achievement and raid filters** use the API key the player selects among those they registered
-  (`api_key.h`, `settings::ApiKeys`); `account::Fetcher` asks at load, on a change of key and every five
+  (`api_key.h`, `settings::ApiKeys`), or that RTAPI's account name selects when the player logs into
+  another account (`Session::followAccount`); `account::Fetcher` asks at load, on a change of key and every five
   minutes. Without a key, as in Pathing, the achievement filter hides nothing and the raid filter hides
   everything. `account.json` caches progress under a fingerprint of the key, one key's at a time, so a
   switch of key asks again; `achievements.json` caches achievement details for good. "Clear cached API data" deletes both.

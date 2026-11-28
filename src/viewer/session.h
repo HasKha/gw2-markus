@@ -222,6 +222,15 @@ private:
     achievements::Catalog achievement_details;
     api_key::Registration registration;
     api_key::AccountNames key_names;
+    // The account the game was last seen logged into, as RTAPI names it without arcdps's ':';
+    // empty until RTAPI has named one. Kept through character select, where RTAPI names none.
+    std::string playing_account;
+    // Selects the key for the account the game is logged into, once RTAPI names an account other
+    // than playing_account: on a change of account rather than every frame, so a key picked in the
+    // options holds until the player logs into another account.
+    void followAccount();
+    // Selects `added`, a key just registered or named, when it is the playing account's.
+    void selectIfPlaying(const settings::ApiKey& added);
 
     runtime::Installed installed;
     PackFolder pack_folder;

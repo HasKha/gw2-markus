@@ -333,6 +333,30 @@ TEST_CASE("a key kept without its account is named by the API's answer, and only
     CHECK(keys.keys.size() == 2);
 }
 
+TEST_CASE("the account the game is logged into selects its key, with or without arcdps's colon", "[viewer][settings][api_key]") {
+    viewer::settings::ApiKeys keys;
+    keys.add({"KEY-A", "Alpha.1234"});
+    keys.add({"KEY-B", "Beta.5678"});
+    REQUIRE(keys.selectedKey() == "KEY-A");
+
+    CHECK(keys.selectAccount("Beta.5678"));
+    CHECK(keys.selectedKey() == "KEY-B");
+    CHECK_FALSE(keys.selectAccount("Beta.5678")); // already selected: no change
+    CHECK(keys.selectAccount(":Alpha.1234"));
+    CHECK(keys.selectedKey() == "KEY-A");
+
+    // An account without a key, or none at character select, leaves the selection alone.
+    CHECK_FALSE(keys.selectAccount("Gamma.0001"));
+    CHECK_FALSE(keys.selectAccount(""));
+    CHECK_FALSE(keys.selectAccount(":"));
+    CHECK(keys.selectedKey() == "KEY-A");
+
+    // Nor does an unnamed key match an empty name.
+    keys.keys.push_back({"OLD-KEY", ""});
+    CHECK_FALSE(keys.selectAccount(""));
+    CHECK(keys.selectedKey() == "KEY-A");
+}
+
 TEST_CASE("removing the selected key selects the next, the one before at the end, or none", "[viewer][settings][api_key]") {
     viewer::settings::ApiKeys keys;
     keys.add({"KEY-A", "Alpha.1234"});

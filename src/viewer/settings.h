@@ -3,6 +3,7 @@
 #include <array>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // The viewer's own settings, in `<addons>/Markus/viewer.json`.
@@ -34,6 +35,11 @@ struct ApiKeys {
     // Gives `named` its account where its key is kept without one, leaving the selection and a
     // key already named alone. Whether one was named.
     bool setAccount(const ApiKey& named);
+
+    // Selects the key kept for `account`, the account the game is logged into, as RTAPI names it;
+    // a leading ':', as arcdps writes account names, is not part of it. Whether the selection
+    // changed: not when no key is kept for it, or `account` is empty.
+    bool selectAccount(std::string_view account);
 
     // Removes the key at `index`. The one selected is still selected; when it was this one, the
     // one after it is, or the one before when it was last, or none when it was the only one.

@@ -113,6 +113,17 @@ bool ApiKeys::setAccount(const ApiKey& named) {
     return changed;
 }
 
+bool ApiKeys::selectAccount(std::string_view account) {
+    if (account.starts_with(':')) account.remove_prefix(1);
+    if (account.empty()) return false;
+    const auto kept = std::find_if(keys.begin(), keys.end(), [&](const ApiKey& key) { return key.account == account; });
+    if (kept == keys.end()) return false;
+    const int index = static_cast<int>(kept - keys.begin());
+    if (index == selected) return false;
+    selected = index;
+    return true;
+}
+
 void ApiKeys::remove(size_t index) {
     if (index >= keys.size()) return;
     keys.erase(keys.begin() + static_cast<std::ptrdiff_t>(index));

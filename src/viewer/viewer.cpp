@@ -7,13 +7,17 @@
 #include <windows.h>
 #include <windowsx.h>
 
+#include <RTAPI.hpp>
+
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <future>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "util/job_queue.h"
@@ -341,6 +345,30 @@ pack_import::Places Session::importPlaces() const {
 // message waits for.
 std::future<bool> Session::saveSettings() {
     return jobs.ask([into = folder, saved = persisted] { return settings::save(into, saved); });
+}
+
+void Session::followAccount() {
+    const RTAPI::RealTimeData* realtime = rtapi::data();
+    if (!realtime || realtime->GameBuild == 0) return;
+    // Copied, and ended, before it is read: RTAPI writes the block from the game's thread.
+    char copied[sizeof realtime->AccountName];
+    std::memcpy(copied, realtime->AccountName, sizeof copied);
+    copied[sizeof copied - 1] = '\0';
+    std::string_view name(copied);
+    if (name.starts_with(':')) name.remove_prefix(1);
+    // Empty at character select and while logged out, which is no change of account.
+    if (name.empty() || name == playing_account) return;
+    playing_account = name;
+    if (persisted.api_keys.selectAccount(playing_account)) {
+        account_progress.setKey(persisted.api_keys.selectedKey(), utcNow());
+        saveSettings();
+    }
+}
+
+// Only the key's own account: one added for another leaves a selection the player made alone.
+// The caller tells account_progress, and saves.
+void Session::selectIfPlaying(const settings::ApiKey& added) {
+    if (!playing_account.empty() && added.account == playing_account) persisted.api_keys.selectAccount(playing_account);
 }
 
 // Every few seconds: what changed is handed over to be written, and Nexus's binds are looked at
@@ -749,15 +777,25 @@ void Session::render() {
     // is kept even if the page closed while the check ran.
     // The account's progress is asked with it when it is selected: the first key, or a new one
     // for the selected key's account.
+    // A key for the account the game is logged into is selected whatever was.
+    followAccount();
     if (std::optional<settings::ApiKey> key = registration.takeAccepted()) {
         const std::string asked = persisted.api_keys.selectedKey();
-        persisted.api_keys.add(std::move(*key));
+        persisted.api_keys.add(*key);
+        selectIfPlaying(*key);
         if (persisted.api_keys.selectedKey() != asked) account_progress.setKey(persisted.api_keys.selectedKey(), utcNow());
         registration.saving(saveSettings());
     }
     // A key kept without its account's name gets it, if the player has not removed the key since.
+    const std::string asked = persisted.api_keys.selectedKey();
     bool named = false;
-    for (const settings::ApiKey& key : key_names.takeNamed()) named |= persisted.api_keys.setAccount(key);
+    for (const settings::ApiKey& key : key_names.takeNamed()) {
+        if (persisted.api_keys.setAccount(key)) {
+            named = true;
+            selectIfPlaying(key);
+        }
+    }
+    if (persisted.api_keys.selectedKey() != asked) account_progress.setKey(persisted.api_keys.selectedKey(), utcNow());
     if (named) saveSettings();
     // Either may have removed a pack, and the prompt below calls into the live map.
     refreshLiveMap(live_map.map_id);

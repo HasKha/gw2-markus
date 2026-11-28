@@ -272,6 +272,12 @@ void Session::drawOptionsPage() {
             ImGui::PopID();
         }
         if (persisted.api_keys.keys.empty()) ImGui::TextColored(ui::style::muted(), "No key registered.");
+        // Session::followAccount, which needs RTAPI for the account's name.
+        if (persisted.api_keys.keys.size() > 1) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ui::style::muted());
+            ImGui::TextWrapped("With the RealTime API addon loaded, the key for the account you log into is selected by itself.");
+            ImGui::PopStyleColor();
+        }
         if (removed) {
             // The progress kept was the selected key's: it goes with it, before the next key's is read.
             if (static_cast<int>(*removed) == persisted.api_keys.selected) account_progress.clearCache();
