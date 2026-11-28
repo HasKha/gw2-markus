@@ -1,19 +1,23 @@
 cmake_minimum_required(VERSION 3.31)
-project(Markus)
 
-# Keep in step with the release tag: Nexus compares the tag on GitHub against the version
-# compiled in here, and only offers an update when the tag is greater. Tags are
-# vMAJOR.MINOR.BUILD — its parser rejects a two-component version. CI refuses to release a tag
-# that disagrees with these, and reads them with a regex: keep each a plain number on its own line
-# (docs/releasing.md).
-set(VERSION_MAJOR 2)
-set(VERSION_MINOR 9)
-set(VERSION_BUILD 0)
+# The release version is the VERSION file, MAJOR.MINOR.BUILD. Nexus compares the tag on GitHub
+# against the version compiled in here, and only offers an update when the tag is greater. CI tags
+# a push to main whose version has no tag yet as v<VERSION> (docs/releasing.md). Exactly three
+# numbers: Nexus's parser rejects a two-component tag, and project() would accept one, or four.
+# CMake does not track a file it reads, so the dependency makes editing VERSION reconfigure: without
+# it a rebuild keeps compiling the old version in.
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" MARKUS_VERSION)
+string(STRIP "${MARKUS_VERSION}" MARKUS_VERSION)
+if(NOT MARKUS_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR "VERSION says '${MARKUS_VERSION}', not MAJOR.MINOR.BUILD")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS VERSION)
+project(Markus VERSION ${MARKUS_VERSION})
 
 add_compile_definitions(
-    "VERSION_MAJOR=${VERSION_MAJOR}"
-    "VERSION_MINOR=${VERSION_MINOR}"
-    "VERSION_BUILD=${VERSION_BUILD}"
+    "VERSION_MAJOR=${PROJECT_VERSION_MAJOR}"
+    "VERSION_MINOR=${PROJECT_VERSION_MINOR}"
+    "VERSION_BUILD=${PROJECT_VERSION_PATCH}"
     "NOMINMAX"
 )
 

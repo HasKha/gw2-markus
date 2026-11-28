@@ -6,40 +6,37 @@ anyone can see which commit and workflow made it, and check it with
 
 [`.github/workflows/build.yml`](../.github/workflows/build.yml) builds Release and runs the tests on every
 push to `main` and every pull request. The DLL from each run is downloadable from the run's page as the
-`Markus` artifact. A pushed tag `vMAJOR.MINOR.BUILD` also drafts the release with that DLL attached.
+`Markus` artifact. On `main`, a version in the [`VERSION`](../VERSION) file with no tag yet is a
+release: the run tags the commit `v<VERSION>` and drafts the release with that DLL attached.
 
 ## Making a release
 
-1. Set `VERSION_MAJOR`, `VERSION_MINOR` and `VERSION_BUILD` in `CMakeLists.txt`, commit, and push to `main`.
-   Nexus offers an update only when the tag is greater than the version compiled in, so the two must
-   agree. The workflow fails on a tag that doesn't.
-2. Tag that commit and push the tag:
-
-   ```bash
-   git tag v2.5.0
-   git push origin v2.5.0
-   ```
-
-3. When the run under **Actions** is green, open **Releases**. The draft for the tag is there with
+1. Set the new `MAJOR.MINOR.BUILD` in `VERSION`, commit, and push to `main`. Nothing else is pushed:
+   the tag is made from that file, and so is the version compiled in, so the two always agree, which
+   Nexus needs. Configure refuses anything but three numbers, locally as on CI.
+2. When the run under **Actions** is green, open **Releases**. The draft for the new tag is there with
    `Markus.dll` and notes generated from the commits since the last tag. Edit the notes and press
    **Publish release**. Players see nothing until then.
 
-A release made on the website first, with a new tag, works too: the tag it pushes starts the same run,
-which attaches the DLL to that release instead of drafting one. But the release is public before the DLL
-arrives, and Nexus may see it with nothing to download for a few minutes. Make it a draft, or use the
-steps above.
+A push that leaves the version alone releases nothing: its tag already exists, on an earlier commit.
+Runs on `main` are queued rather than cancelled, so two quick pushes after a bump never leave a tag
+without its release.
 
 ## When it goes wrong
 
-- **The tag check failed**: the tag and `CMakeLists.txt` disagree. Delete the tag
-  (`git push origin :refs/tags/v2.5.0`, then `git tag -d v2.5.0`), fix the version, and tag again.
-- **The build or tests failed on a tag**: no release is drafted. Fix it on `main`, delete the tag the same
-  way, and tag the fixed commit.
+- **The build or tests failed on the bump**: no tag is made and no release drafted. Fix it on `main`
+  without changing the version; the version still has no tag, so the push with the fix releases it.
+- **The version is lower than the latest tag**: the run fails, since Nexus would never offer it. Set a
+  greater one.
+- **A released version needs a fix**: bump the last number in `VERSION`. Moving a tag that is already public changes
+  the DLL under players who already have it.
 - **A rerun after the draft exists**: re-running the workflow from the Actions page replaces the DLL on
-  the release that is already there.
+  the release that is already there, since the tag is on that run's commit.
+- **A tag pushed by hand** starts no run and drafts nothing. To release that way, delete the tag and let
+  the push to `main` make it.
 
 ## What CI does not test
 
 The runner has no marker pack corpus ([testing.md](testing.md#the-corpus)). Cases that need one are
 excluded by name (`--exclude-regex corpus`), and the ones that skip without it skip. So a green run does
-not cover the corpus sweeps. Run the full suite locally before tagging.
+not cover the corpus sweeps. Run the full suite locally before pushing the version bump.
