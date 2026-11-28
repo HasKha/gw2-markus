@@ -37,6 +37,7 @@
 #include "viewer/script/engine.h"
 #include "viewer/settings.h"
 #include "viewer/store.h"
+#include "viewer/ui/alert.h"
 #include "viewer/ui/diagnostics.h"
 #include "viewer/ui/fonts.h"
 #include "viewer/ui/import_window.h"
@@ -239,6 +240,9 @@ private:
     MumbleState mumble_state;
     // What behaviors put on screen.
     behaviors::Screen screen;
+    // The message over the game while it shows, a new one in its place. Not in `screen`: it stays
+    // through a map change, as Nexus's alerts do.
+    std::optional<ui::alert::Alert> alert;
     // Pathing's "Temporarily Show Ghost Markers", which it turns off at every start: so a session
     // setting, never saved.
     bool show_hidden = false;

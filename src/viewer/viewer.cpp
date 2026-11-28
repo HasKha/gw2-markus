@@ -53,6 +53,7 @@
 #include "viewer/session.h"
 #include "viewer/settings.h"
 #include "viewer/store.h"
+#include "viewer/ui/alert.h"
 #include "viewer/ui/diagnostics.h"
 #include "viewer/ui/fonts.h"
 #include "viewer/ui/icon_data.h"
@@ -202,7 +203,7 @@ Session::Session(AddonAPI* nexus, Mumble::Data* mumble)
     host.set_clipboard = [this](const std::string& text, const std::string& message) {
         return persisted.clipboard_consent != static_cast<int>(behaviors::ClipboardConsent::Never) && setClipboard(text, message);
     };
-    host.show_message = [this](const std::string& text) { api->UI.SendAlert(text.c_str()); };
+    host.show_message = [this](const std::string& text) { alert = ui::alert::Alert{text, ImGui::GetTime()}; };
     host.show_info = [this](const std::string& text) { screen.addInfo(text); };
     host.hide_info = [this](const std::string& text) { screen.removeInfo(text); };
     installed.api = api;
@@ -382,7 +383,7 @@ void Session::saveStates() {
 // `message`. Whether a pack may copy at all is the caller's to ask.
 bool Session::setClipboard(const std::string& text, const std::string& message) {
     const bool copied = desktop::copy(text);
-    if (copied) api->UI.SendAlert(message.c_str());
+    if (copied) alert = ui::alert::Alert{message, ImGui::GetTime()};
     return copied;
 }
 
@@ -811,6 +812,8 @@ void Session::render() {
         if (on_screen.prompt_clicked) behaviors::interactWith(&live_map, screen.prompt->marker, behaviorHost(), behaviorFrame());
         if (on_screen.info_moved) saveSettings();
     }
+    // Over the full map and character select too, as Nexus's alerts are.
+    if (alert && !ui::alert::draw(*alert, uiScale(), ImGui::GetTime())) alert.reset();
 
     if (all_markers_requested.exchange(false)) {
         states.categories.set(runtime::ALL_MARKERS, !states.categories.enabled(runtime::ALL_MARKERS, true), true);

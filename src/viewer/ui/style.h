@@ -17,6 +17,8 @@ inline const ImVec4 ERROR_TEXT(1.0f, 0.4f, 0.4f, 1.0f);
 // SmallInteract's tints: orange for what a marker will do, light blue for a hidden marker.
 inline const ImVec4 PROMPT(1.0f, 142.0f / 255.0f, 50.0f / 255.0f, 1.0f);
 inline const ImVec4 UNHIDE(173.0f / 255.0f, 216.0f / 255.0f, 230.0f / 255.0f, 1.0f);
+// A message over the game (ui::alert): Nexus's info alert's yellow.
+inline const ImVec4 ALERT(1.0f, 1.0f, 0.0f, 1.0f);
 // A marker's info window's X; its background is the player's, settings::Settings::info_background.
 inline const ImVec4 INFO_CLOSE(0.75f, 0.75f, 0.75f, 1.0f);
 // The description label's colour in Pathing's AchievementTooltipView: 204 of 255 grey.
