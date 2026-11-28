@@ -206,7 +206,8 @@ Pathing's `Behavior/`, as plain functions over the live map in `behaviors/`.
 **Interaction** uses the game's Interact bind from `<game>/addons/Nexus/GameBinds.xml` (`game_binds.h`),
 where Pathing can only use Blish HUD's own. Interact bound to nothing readable means the prompt is clicked;
 F stands in only when the file does not name Interact. The key is passed on to the game, and ignored while
-chat or our text fields have the keyboard. A hidden marker shown faded says why, and interacting unhides
+chat or our text fields have the keyboard. With "Use the custom Interact key" on, our Custom Interact Key bind
+in Nexus interacts in its place: Nexus's API cannot say what a bind is set to, so the player chooses. A hidden marker shown faded says why, and interacting unhides
 it, removing its filters as Pathing does.
 
 ## Maps

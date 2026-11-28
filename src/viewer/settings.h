@@ -66,10 +66,14 @@ struct Settings {
     bool show_interact_prompt = true; // "Allow Markers to Show Interact Gear On-Screen"
     bool achievement_tooltips = true; // "Show Tooltips for Achievements": over a category in the menu
     bool menu_select_all = true; // ours, "Show "Select All"": main_menu::Context::select_all
-    int clipboard_consent = 0; // behaviors::ClipboardConsent: Always
+    int clipboard_consent = 0; // behaviors::ClipboardConsent: Always, for markers' `copy`
+    // Ours: whether scripts' User.SetClipboard copies. Pathing stops it only at a consent of
+    // Never, which a file from before this setting reads as.
+    bool scripts_clipboard = true;
+    // Ours: markers are interacted with on our Custom Interact Key bind in Nexus rather than the
+    // game's Interact. Nexus's API cannot say what a bind is set to, so the player says which.
+    bool custom_interact_key = false;
 
-    // The key that interacts with a focused marker: Blish HUD's own interact binding, F
-    // unless changed, since neither it nor Nexus can read the game's. A Windows virtual key.
     int info_display = 0; // InfoDisplay: Pathing's "Marker Info Display Mode"
     // Ours: the info box (ui::interaction). The defaults are near Pathing's InfoWindow at the
     // Normal interface size, its dark art at 0.9 opacity and its place at (300, 200) of Blish

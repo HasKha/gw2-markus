@@ -86,9 +86,11 @@ std::atomic<bool> menu_requested{false};
 std::atomic<bool> all_markers_requested{false};
 
 // The interact key and Escape, heard in the window procedure, which runs on the game's window
-// thread while the frame runs on its render thread.
+// thread while the frame runs on its render thread; our Custom Interact Key bind, pressed from
+// Nexus's input handling. The frame takes one of the two, as settings::custom_interact_key says.
 InteractKey interact_key;
 std::atomic<bool> interact_pressed{false};
+std::atomic<bool> custom_interact_pressed{false};
 std::atomic<bool> escape_released{false};
 // A right click, for the map's marker menu: ImGui never sees one over the map (ClickTracker).
 ui::map_menu::ClickTracker right_click; // window thread only
@@ -161,6 +163,11 @@ void onAllMarkersKeybind(const char*, bool is_release) {
     if (!is_release) all_markers_requested = true;
 }
 
+// Nexus fires it only once the player has set it.
+void onInteractKeybind(const char*, bool is_release) {
+    if (!is_release) custom_interact_pressed = true;
+}
+
 } // namespace
 
 // ── Load and unload ─────────────────────────────────────────────────────────────
@@ -199,9 +206,10 @@ Session::Session(AddonAPI* nexus, Mumble::Data* mumble)
     host.storage = &states.storage;
     host.mumble = &mumble_state;
     host.account = &account_progress.progress();
-    // User.SetClipboard: only "Never" stops a script, as in Pathing's Lib/User.cs.
+    // User.SetClipboard, apart from markers' consent: Pathing's Lib/User.cs stops a script only at
+    // Never, so a script copies whether or not the player interacted.
     host.set_clipboard = [this](const std::string& text, const std::string& message) {
-        return persisted.clipboard_consent != static_cast<int>(behaviors::ClipboardConsent::Never) && setClipboard(text, message);
+        return persisted.scripts_clipboard && setClipboard(text, message);
     };
     host.show_message = [this](const std::string& text) { alert = ui::alert::Alert{text, ImGui::GetTime()}; };
     host.show_info = [this](const std::string& text) { screen.addInfo(text); };
@@ -250,6 +258,8 @@ void Session::attach() {
     api->Localization.Set(KEYBIND_MENU_ID, "en", "Open Markus Menu");
     api->InputBinds.RegisterWithString(KEYBIND_ALL_MARKERS_ID, onAllMarkersKeybind, "(null)");
     api->Localization.Set(KEYBIND_ALL_MARKERS_ID, "en", "Toggle Markers"); // Pathing's name for it
+    api->InputBinds.RegisterWithString(KEYBIND_INTERACT_ID, onInteractKeybind, "(null)");
+    api->Localization.Set(KEYBIND_INTERACT_ID, "en", "Custom Interact Key");
     api->Textures.GetOrCreateFromMemory(ICON_TEXTURE_ID, const_cast<unsigned char*>(ui::icon_data::kIcon), sizeof(ui::icon_data::kIcon));
     api->Textures.GetOrCreateFromMemory(
         ICON_HOVER_TEXTURE_ID,
@@ -274,6 +284,7 @@ void Session::detach() {
     showIcon(false);
     api->InputBinds.Deregister(KEYBIND_MENU_ID);
     api->InputBinds.Deregister(KEYBIND_ALL_MARKERS_ID);
+    api->InputBinds.Deregister(KEYBIND_INTERACT_ID);
 }
 
 // ── The menu ────────────────────────────────────────────────────────────────────
@@ -605,7 +616,10 @@ void Session::preRender() {
 
     // Not while typing — in chat, or in one of our own text fields.
     const bool typing = mumble_state.is_text_input_focused || ImGui::GetIO().WantTextInput;
-    if (interact_pressed.exchange(false) && !typing) behaviors::interact(&live_map, host, frame);
+    // Both taken, so the key not in use leaves no press waiting for when it is.
+    const bool game_pressed = interact_pressed.exchange(false);
+    const bool custom_pressed = custom_interact_pressed.exchange(false);
+    if ((persisted.custom_interact_key ? custom_pressed : game_pressed) && !typing) behaviors::interact(&live_map, host, frame);
     // UiStates clears the info on Escape.
     if (escape_released.exchange(false)) screen.info.clear();
     laps.lap(&stats.steps.interaction);
@@ -807,7 +821,7 @@ void Session::render() {
             &persisted,
             uiScale(),
             gameIcon("TEX_MarkerPackEditor_Gear", ui::map_icon_data::kGear),
-            interact_key.name(),
+            persisted.custom_interact_key ? std::string("Custom Interact Key") : interact_key.name(),
             &achievement_details);
         if (on_screen.prompt_clicked) behaviors::interactWith(&live_map, screen.prompt->marker, behaviorHost(), behaviorFrame());
         if (on_screen.info_moved) saveSettings();

@@ -27,6 +27,9 @@ constexpr const char* PACKS_FOLDER = "packs";
 constexpr const char* KEYBIND_MENU_ID = "KB_MarkerPackEditor_Markers";
 // Turns All Markers on or off. Unset unless the player sets it.
 constexpr const char* KEYBIND_ALL_MARKERS_ID = "KB_MarkerPackEditor_AllMarkers";
+// Interacts with markers in the game's Interact key's place, when settings::custom_interact_key
+// says so. Newer than the rename, so with nothing to keep under the old name.
+constexpr const char* KEYBIND_INTERACT_ID = "KB_Markus_Interact";
 // The menu's items in Nexus's own menu, our icon in Nexus's bar, the same items behind the icon,
 // and the icon's two textures.
 constexpr const char* QUICKACCESS_ID = "QA_MarkerPackEditor_Markers";

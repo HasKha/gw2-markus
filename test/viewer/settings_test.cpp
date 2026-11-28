@@ -400,3 +400,31 @@ TEST_CASE("a hand-edited info background is clamped, or ignored when it is not f
     std::ofstream(temp / viewer::settings::FILE_NAME) << R"({"info_background": "#ffffff"})";
     CHECK(viewer::settings::load(temp.path()).info_background == defaults);
 }
+
+TEST_CASE("scripts may copy unless the player says not, as a consent of Never said before", "[viewer][settings][regression]") {
+    const corpus::TempDir temp("settings_scripts_clipboard");
+    CHECK(viewer::settings::load(temp.path()).scripts_clipboard);
+
+    // A file from before the checkbox: Never stopped scripts too, the others did not.
+    writeFile(temp / viewer::settings::FILE_NAME, R"({"clipboard_consent": 2})");
+    CHECK_FALSE(viewer::settings::load(temp.path()).scripts_clipboard);
+    writeFile(temp / viewer::settings::FILE_NAME, R"({"clipboard_consent": 1})");
+    CHECK(viewer::settings::load(temp.path()).scripts_clipboard);
+
+    // Once saved, the checkbox's own value, whatever markers may do.
+    writeFile(temp / viewer::settings::FILE_NAME, R"({"clipboard_consent": 2, "scripts_clipboard": true})");
+    CHECK(viewer::settings::load(temp.path()).scripts_clipboard);
+    viewer::settings::Settings settings;
+    settings.scripts_clipboard = false;
+    REQUIRE(viewer::settings::save(temp.path(), settings));
+    CHECK_FALSE(viewer::settings::load(temp.path()).scripts_clipboard);
+}
+
+TEST_CASE("markers are interacted with on the game's key until the player picks ours", "[viewer][settings]") {
+    const corpus::TempDir temp("settings_custom_interact");
+    CHECK_FALSE(viewer::settings::load(temp.path()).custom_interact_key);
+    viewer::settings::Settings settings;
+    settings.custom_interact_key = true;
+    REQUIRE(viewer::settings::save(temp.path(), settings));
+    CHECK(viewer::settings::load(temp.path()).custom_interact_key);
+}

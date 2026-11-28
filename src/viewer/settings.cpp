@@ -37,6 +37,8 @@ constexpr Field<bool> kBools[] = {
     {"map_tooltips", &Settings::map_tooltips},
     {"log_slow_frames", &Settings::log_slow_frames},
     {"info_movable", &Settings::info_movable},
+    {"scripts_clipboard", &Settings::scripts_clipboard},
+    {"custom_interact_key", &Settings::custom_interact_key},
 };
 
 // With the range each is clamped to, so that a hand-edited file cannot name a choice that
@@ -145,6 +147,9 @@ Settings load(const std::filesystem::path& folder) {
         for (const Field<int>& field : kInts) {
             settings.*field.member = std::clamp(util::json_file::readInt(*parsed, field.key, settings.*field.member), field.min, field.max);
         }
+        // Before "scripts_clipboard", a consent of Never stopped scripts too; once saved, its own
+        // value, read with the other bools, wins.
+        if (!parsed->contains("scripts_clipboard")) settings.scripts_clipboard = settings.clipboard_consent != 2;
         for (const Field<float>& field : kFloats) {
             settings.*field.member =
                 std::clamp(util::json_file::readFloat(*parsed, field.key, settings.*field.member), field.min, field.max);

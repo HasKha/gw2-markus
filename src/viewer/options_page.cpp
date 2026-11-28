@@ -142,6 +142,13 @@ bool aboveBelowCheckbox(bool* value, ImTextureID above, ImTextureID below) {
     return changed;
 }
 
+// A note saying what a subsection is about, quieter than its controls.
+void note(const char* text) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ui::style::muted());
+    ImGui::TextWrapped("%s", text);
+    ImGui::PopStyleColor();
+}
+
 } // namespace
 
 // The page's sections, each a tree node, the first three open until the player closes them: what a
@@ -363,21 +370,35 @@ void Session::drawOptionsPage() {
         }
         changed |= ImGui::Checkbox("Fade markers and trails during combat", &persisted.combat_fade);
         ui::style::endDisabled();
-        ui::style::endSubsection();
-
-        ui::style::beginSubsection(ICON_FA_WAND_MAGIC_SPARKLES, "Behavior");
-        changed |= ImGui::Checkbox("Allow markers to hide themselves", &persisted.allow_auto_hide);
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("When off, every marker shows, including those hidden by festivals, schedules or after you used them.");
-        changed |= ImGui::Checkbox("Allow markers to animate", &persisted.allow_animation);
-        static constexpr const char* kConsents[] = {"Always", "Only when I interact", "Never"};
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * kFieldWidthEms);
-        changed |= ImGui::Combo("Markers may copy to the clipboard", &persisted.clipboard_consent, kConsents, IM_ARRAYSIZE(kConsents));
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Some markers copy text, such as a waypoint code, for you to paste in chat.");
         // Pathing's "Temporarily Show Ghost Markers": for this session only, never saved.
         ImGui::Checkbox("Show hidden markers faded, to unhide them", &show_hidden);
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Interact with a faded marker to bring it back. Turns itself off when the game restarts.");
+        ui::style::endSubsection();
+
+        ui::style::beginSubsection(ICON_FA_WAND_MAGIC_SPARKLES, "Animation");
+        changed |= ImGui::Checkbox("Allow markers to hide themselves", &persisted.allow_auto_hide);
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("When off, every marker shows, including those hidden by festivals, schedules or after you used them.");
+        changed |= ImGui::Checkbox("Allow markers to animate", &persisted.allow_animation);
+        ui::style::endSubsection();
+
+        ui::style::beginSubsection(ICON_FA_HAND_POINTER, "Interaction");
+        note(
+            "Interacting with markers uses the Interact key, as set in Nexus\n"
+            "You can override this by setting a custom Interact key above");
+        changed |= ImGui::Checkbox("Use the custom Interact key", &persisted.custom_interact_key);
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip(
+                "Interact with markers on Markus's Custom Interact Key bind, set in Nexus's keybinds,\n"
+                "and not on the game's Interact key.");
+        }
+        static constexpr const char* kConsents[] = {"Always", "Only when I interact", "Never"};
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * kFieldWidthEms);
+        changed |= ImGui::Combo("Markers may copy to the clipboard", &persisted.clipboard_consent, kConsents, IM_ARRAYSIZE(kConsents));
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Some markers copy text, such as a waypoint code, for you to paste in chat.");
+        changed |= ImGui::Checkbox("Allow scripts to copy to the clipboard", &persisted.scripts_clipboard);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Some packs' Lua scripts copy text for you to paste, whether or not you interacted.");
         ui::style::endSubsection();
         if (changed) saveSettings();
         ImGui::TreePop();
@@ -387,12 +408,6 @@ void Session::drawOptionsPage() {
     // marker's info text, whose size applies a moment after it is changed, once the font is built
     // at it (fonts::pushOverlay); and the interact gear.
     if (ui::style::section("popups", ICON_FA_MESSAGE, "Popup Messages")) {
-        const auto note = [](const char* text) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ui::style::muted());
-            ImGui::TextWrapped("%s", text);
-            ImGui::PopStyleColor();
-        };
-
         ui::style::beginSubsection(ICON_FA_MESSAGE, "Info Text");
         note(
             "A box of text some markers show while you are near them, and pack scripts show too. It goes when you walk away, or "
