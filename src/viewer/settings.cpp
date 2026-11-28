@@ -1,6 +1,7 @@
 #include "viewer/settings.h"
 
 #include <algorithm>
+#include <cstddef>
 
 #include "util/json_file.h"
 
@@ -78,7 +79,47 @@ constexpr Field<float> kFloats[] = {
 // The info box's background as saved: [r, g, b, a].
 constexpr const char* kInfoBackground = "info_background";
 
+// The keys as saved, [{"key": ..., "account": ...}], and the selected one's index in them.
+constexpr const char* kApiKeys = "api_keys";
+constexpr const char* kApiKeySelected = "api_key_selected";
+
 } // namespace
+
+std::string ApiKeys::selectedKey() const {
+    return selected >= 0 && selected < static_cast<int>(keys.size()) ? keys[selected].key : std::string();
+}
+
+void ApiKeys::add(ApiKey key) {
+    const auto same = std::find_if(keys.begin(), keys.end(), [&](const ApiKey& kept) {
+        return kept.key == key.key || (!key.account.empty() && kept.account == key.account);
+    });
+    const int index = static_cast<int>(same - keys.begin());
+    if (same == keys.end()) {
+        keys.push_back(std::move(key));
+    } else {
+        *same = std::move(key);
+    }
+    if (selected < 0) selected = index;
+}
+
+bool ApiKeys::setAccount(const ApiKey& named) {
+    bool changed = false;
+    for (ApiKey& kept : keys) {
+        if (kept.key == named.key && kept.account.empty()) {
+            kept.account = named.account;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+void ApiKeys::remove(size_t index) {
+    if (index >= keys.size()) return;
+    keys.erase(keys.begin() + static_cast<std::ptrdiff_t>(index));
+    // One after the removed moves down into its place; the removed one's place is the next one's,
+    // or past the end when it was last.
+    if (selected > static_cast<int>(index) || selected >= static_cast<int>(keys.size())) --selected;
+}
 
 Settings load(const std::filesystem::path& folder) {
     Settings settings;
@@ -105,7 +146,20 @@ Settings load(const std::filesystem::path& folder) {
                 settings.info_background[i] = std::clamp((*saved)[i].get<float>(), 0.0f, 1.0f);
             }
         }
-        settings.api_key = util::json_file::readString(*parsed, "api_key");
+        // Each entry with a key, in its order. A file from before the list has its one key.
+        if (const auto saved = parsed->find(kApiKeys); saved != parsed->end() && saved->is_array()) {
+            for (const nlohmann::json& entry : *saved) {
+                if (entry.is_object()) {
+                    ApiKey key{util::json_file::readString(entry, "key"), util::json_file::readString(entry, "account")};
+                    if (!key.key.empty()) settings.api_keys.keys.push_back(std::move(key));
+                }
+            }
+            settings.api_keys.selected =
+                std::clamp(util::json_file::readInt(*parsed, kApiKeySelected, -1), -1, static_cast<int>(settings.api_keys.keys.size()) - 1);
+        } else if (std::string key = util::json_file::readString(*parsed, "api_key"); !key.empty()) {
+            settings.api_keys.keys.push_back(ApiKey{std::move(key), {}});
+            settings.api_keys.selected = 0;
+        }
     }
     return settings;
 }
@@ -118,7 +172,10 @@ bool save(const std::filesystem::path& folder, const Settings& settings) {
     for (const Field<int>& field : kInts) out[field.key] = settings.*field.member;
     for (const Field<float>& field : kFloats) out[field.key] = settings.*field.member;
     out[kInfoBackground] = settings.info_background;
-    out["api_key"] = settings.api_key;
+    nlohmann::json keys = nlohmann::json::array();
+    for (const ApiKey& key : settings.api_keys.keys) keys.push_back({{"key", key.key}, {"account", key.account}});
+    out[kApiKeys] = std::move(keys);
+    out[kApiKeySelected] = settings.api_keys.selected;
     return util::json_file::write(folder / FILE_NAME, out);
 }
 

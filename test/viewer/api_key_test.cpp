@@ -38,3 +38,11 @@ TEST_CASE("a pasted key loses the spaces and line breaks around it", "[api_key]"
     CHECK(viewer::api_key::trimmed("\t") == "");
     CHECK(viewer::api_key::trimmed("ABC") == "ABC");
 }
+
+TEST_CASE("the account a key reads is named by /v2/account, or nothing is", "[api_key]") {
+    CHECK(viewer::api_key::accountName({200, R"({"id":"ABC","name":"Alpha.1234","world":1001})"}) == "Alpha.1234");
+    CHECK_FALSE(viewer::api_key::accountName({200, R"({"id":"ABC","name":""})"}));
+    CHECK_FALSE(viewer::api_key::accountName({200, R"({"id":"ABC","name":5})"}));
+    CHECK_FALSE(viewer::api_key::accountName({200, "<html>maintenance</html>"}));
+    CHECK_FALSE(viewer::api_key::accountName({401, R"({"name":"Alpha.1234"})"}));
+}

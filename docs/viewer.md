@@ -195,10 +195,11 @@ Pathing's `Behavior/`, as plain functions over the live map in `behaviors/`.
 - **Festivals** come from the GW2 API's daily group, or Blish HUD's service when the API lists every
   festival, once per load. None is on until the answer.
 - **`schedule` is a subset of Cronos**: no `L`, `W` or `#`, which no pack uses.
-- **Achievement and raid filters** use an API key the player registers (`api_key.h`); `account::Fetcher`
-  asks at load and every five minutes. Without a key, as in Pathing, the achievement filter hides nothing
-  and the raid filter hides everything. `account.json` caches progress under a fingerprint of the key;
-  `achievements.json` caches achievement details for good. "Clear cached API data" deletes both.
+- **Achievement and raid filters** use the API key the player selects among those they registered
+  (`api_key.h`, `settings::ApiKeys`); `account::Fetcher` asks at load, on a change of key and every five
+  minutes. Without a key, as in Pathing, the achievement filter hides nothing and the raid filter hides
+  everything. `account.json` caches progress under a fingerprint of the key, one key's at a time, so a
+  switch of key asks again; `achievements.json` caches achievement details for good. "Clear cached API data" deletes both.
 
 **Interaction** uses the game's Interact bind from `<game>/addons/Nexus/GameBinds.xml` (`game_binds.h`),
 where Pathing can only use Blish HUD's own. Interact bound to nothing readable means the prompt is clicked;

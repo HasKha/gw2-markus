@@ -258,6 +258,108 @@ TEST_CASE("the interact gear starts at Pathing's place on a 1080p screen, and wh
     CHECK(loaded.gear_y == 8000.0f);
 }
 
+TEST_CASE("API keys are kept in their order with the one selected", "[viewer][settings][api_key]") {
+    const corpus::TempDir temp("settings_api_keys");
+    const viewer::settings::Settings defaults = viewer::settings::load(temp.path());
+    CHECK(defaults.api_keys.keys.empty());
+    CHECK(defaults.api_keys.selectedKey().empty());
+
+    viewer::settings::Settings settings;
+    settings.api_keys.add({"KEY-A", "Alpha.1234"});
+    settings.api_keys.add({"KEY-B", "Beta.5678"});
+    settings.api_keys.selected = 1;
+    REQUIRE(viewer::settings::save(temp.path(), settings));
+    const viewer::settings::Settings loaded = viewer::settings::load(temp.path());
+    REQUIRE(loaded.api_keys.keys.size() == 2);
+    CHECK(loaded.api_keys.keys[0].key == "KEY-A");
+    CHECK(loaded.api_keys.keys[0].account == "Alpha.1234");
+    CHECK(loaded.api_keys.keys[1].account == "Beta.5678");
+    CHECK(loaded.api_keys.selectedKey() == "KEY-B");
+
+    // A selection past the list, hand-edited, is the last key; an entry without a key is dropped.
+    std::ofstream(temp / viewer::settings::FILE_NAME)
+        << R"({"api_keys": [{"key": "KEY-A", "account": "Alpha.1234"}, {"account": "Nobody.0000"}, 7], "api_key_selected": 5})";
+    const viewer::settings::Settings edited = viewer::settings::load(temp.path());
+    REQUIRE(edited.api_keys.keys.size() == 1);
+    CHECK(edited.api_keys.selectedKey() == "KEY-A");
+}
+
+TEST_CASE("a file from before the list of keys keeps its one key, selected", "[viewer][settings][api_key][regression]") {
+    const corpus::TempDir temp("settings_api_key_single");
+    std::ofstream(temp / viewer::settings::FILE_NAME) << R"({"api_key": "OLD-KEY"})";
+    const viewer::settings::Settings loaded = viewer::settings::load(temp.path());
+    REQUIRE(loaded.api_keys.keys.size() == 1);
+    CHECK(loaded.api_keys.keys[0].account.empty());
+    CHECK(loaded.api_keys.selectedKey() == "OLD-KEY");
+
+    // Once the list is saved, it wins over the old key.
+    std::ofstream(temp / viewer::settings::FILE_NAME) << R"({"api_key": "OLD-KEY", "api_keys": [], "api_key_selected": -1})";
+    CHECK(viewer::settings::load(temp.path()).api_keys.keys.empty());
+}
+
+TEST_CASE("a key added replaces the one with its key or account, and is selected when none is", "[viewer][settings][api_key]") {
+    viewer::settings::ApiKeys keys;
+    keys.add({"KEY-A", "Alpha.1234"});
+    CHECK(keys.selectedKey() == "KEY-A");
+    keys.add({"KEY-B", "Beta.5678"});
+    CHECK(keys.selectedKey() == "KEY-A"); // the selection stays
+    REQUIRE(keys.keys.size() == 2);
+
+    // A new key for Alpha's account takes its place, still selected.
+    keys.add({"KEY-A2", "Alpha.1234"});
+    REQUIRE(keys.keys.size() == 2);
+    CHECK(keys.selectedKey() == "KEY-A2");
+
+    // A key kept without its account gets it when registered again.
+    keys.keys.push_back({"KEY-C", ""});
+    keys.add({"KEY-C", "Gamma.0001"});
+    REQUIRE(keys.keys.size() == 3);
+    CHECK(keys.keys[2].account == "Gamma.0001");
+}
+
+TEST_CASE("a key kept without its account is named by the API's answer, and only such a key", "[viewer][settings][api_key]") {
+    viewer::settings::ApiKeys keys;
+    keys.keys = {{"OLD-KEY", ""}, {"KEY-B", "Beta.5678"}};
+    keys.selected = 1;
+
+    CHECK(keys.setAccount({"OLD-KEY", "Alpha.1234"}));
+    CHECK(keys.keys[0].account == "Alpha.1234");
+    CHECK(keys.selectedKey() == "KEY-B"); // the selection stays
+
+    // One already named, or no longer kept, is left alone.
+    CHECK_FALSE(keys.setAccount({"KEY-B", "Other.0000"}));
+    CHECK(keys.keys[1].account == "Beta.5678");
+    CHECK_FALSE(keys.setAccount({"GONE-KEY", "Gone.0000"}));
+    CHECK(keys.keys.size() == 2);
+}
+
+TEST_CASE("removing the selected key selects the next, the one before at the end, or none", "[viewer][settings][api_key]") {
+    viewer::settings::ApiKeys keys;
+    keys.add({"KEY-A", "Alpha.1234"});
+    keys.add({"KEY-B", "Beta.5678"});
+    keys.add({"KEY-C", "Gamma.0001"});
+
+    // One before the selected moves the selection down with its key.
+    keys.selected = 2;
+    keys.remove(0);
+    CHECK(keys.selectedKey() == "KEY-C");
+    keys.add({"KEY-A", "Alpha.1234"}); // B, C, A
+
+    keys.selected = 0;
+    keys.remove(0); // B: the next, C
+    CHECK(keys.selectedKey() == "KEY-C");
+    keys.selected = 1;
+    keys.remove(1); // A, last: the one before, C
+    CHECK(keys.selectedKey() == "KEY-C");
+    keys.remove(0); // the only one: none
+    CHECK(keys.keys.empty());
+    CHECK(keys.selected == -1);
+    CHECK(keys.selectedKey().empty());
+
+    keys.remove(3); // past the end: nothing
+    CHECK(keys.selected == -1);
+}
+
 TEST_CASE("a hand-edited info background is clamped, or ignored when it is not four numbers", "[viewer][settings]") {
     const corpus::TempDir temp("settings_info_background");
     const std::array<float, 4> defaults = viewer::settings::Settings{}.info_background;

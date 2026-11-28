@@ -6,9 +6,11 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "http/background.h"
 #include "http/http.h"
+#include "viewer/settings.h"
 
 // The player's GW2 API key, for what Pathing asks the API about the account: the achievements
 // and the raids done this week. Nexus has no key to share, so the player registers one in our
@@ -32,6 +34,7 @@ enum class Outcome {
 struct Check {
     Outcome outcome = Outcome::NoAnswer;
     std::string missing; // MissingPermissions: those it lacks, as "a, b"
+    std::string account; // Valid, from ask(): the name of the account the key reads
 };
 
 // The key as pasted, without the spaces and line breaks a copy picks up around it.
@@ -42,16 +45,42 @@ std::string trimmed(std::string_view key);
 // November 2026; 403 is counted with them, as a key it will not answer for.
 Check fromTokenInfo(const http::Reply& reply);
 
+// The account's name in /v2/account's answer, "Name.1234", which "account" lets a key read;
+// none when the answer is not one.
+std::optional<std::string> accountName(const http::Reply& reply);
+
 // The request header that hands the API `key`: a header rather than ?access_token=, so the key
 // stays out of any log of addresses.
 std::string authorization(std::string_view key);
 
-// Asks /v2/tokeninfo about `key`. Blocks, so never from a frame.
+// Asks /v2/account for the name of the account `key` reads; none when the API does not give one.
+// Blocks, so never from a frame.
+std::optional<std::string> askAccount(std::string_view key, const http::Cancel& cancel);
+
+// Asks /v2/tokeninfo about `key`, then askAccount() for a valid one: a name the API does not give
+// counts as no answer. Blocks, so never from a frame.
 Check ask(std::string_view key, const http::Cancel& cancel);
 
+// The accounts of the keys kept without one, as a key registered before names were kept is,
+// asked of the API once on a thread of its own. A key the API does not name stays unnamed until
+// the next start.
+class AccountNames
+{
+public:
+    // Asks about each key in `keys` without an account; nothing when every one has one.
+    void start(const settings::ApiKeys& keys);
+
+    // The keys named, once, each with its account: the caller writes them into its own keys,
+    // which may have changed since.
+    std::vector<settings::ApiKey> takeNamed();
+
+private:
+    std::unique_ptr<http::Background<std::vector<settings::ApiKey>>> job;
+};
+
 // A key the player registers in the options: what they have typed, the check of it while it
-// runs, and what the last check said, until the key is removed. A check carries the key it was
-// asked about, which is what is kept.
+// runs, and what the last check said. A check carries the key it was asked about, which is what
+// is kept.
 class Registration
 {
 public:
@@ -65,11 +94,12 @@ public:
     // Checks what the field holds on a thread of its own, or says to paste a key first.
     void submit();
 
-    // The key the last check found fit, once, with the field cleared: the caller keeps it and
+    // The key the last check found fit and its account, once, with the field cleared: the caller
+    // keeps it and
     // hands over its save with saving(). Otherwise the status says why the key will not do.
     // Polled every frame, rather than from the options page, so a key is kept even if the page
     // closed while the check ran; a save that failed is reported then too.
-    std::optional<std::string> takeAccepted();
+    std::optional<settings::ApiKey> takeAccepted();
     // The accepted key being written, which the status waits for.
     void saving(std::future<bool> save) { saved = std::move(save); }
 

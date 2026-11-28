@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <format>
 #include <iterator>
 #include <optional>
 
@@ -37,14 +38,63 @@ Check fromTokenInfo(const http::Reply& reply) {
     return check;
 }
 
+std::optional<std::string> accountName(const http::Reply& reply) {
+    if (reply.status == 200) {
+        // {"id": ..., "name": "Name.1234", "world": ..., ...}
+        const nlohmann::json body = nlohmann::json::parse(reply.body, nullptr, false);
+        if (body.is_object() && body.contains("name") && body["name"].is_string()) {
+            if (std::string name = body["name"].get<std::string>(); !name.empty()) return name;
+        }
+    }
+    return std::nullopt;
+}
+
 std::string authorization(std::string_view key) {
     return "Authorization: Bearer " + std::string(key) + "\r\n";
 }
 
-Check ask(std::string_view key, const http::Cancel& cancel) {
+std::optional<std::string> askAccount(std::string_view key, const http::Cancel& cancel) {
     const std::optional<http::Reply> reply =
+        http::request("https://api.guildwars2.com/v2/account", authorization(key), cancel, std::chrono::seconds(15));
+    return reply ? accountName(*reply) : std::nullopt;
+}
+
+Check ask(std::string_view key, const http::Cancel& cancel) {
+    const std::optional<http::Reply> token =
         http::request("https://api.guildwars2.com/v2/tokeninfo", authorization(key), cancel, std::chrono::seconds(15));
-    return reply ? fromTokenInfo(*reply) : Check{};
+    Check check = token ? fromTokenInfo(*token) : Check{};
+    if (check.outcome == Outcome::Valid) {
+        if (std::optional<std::string> name = askAccount(key, cancel)) {
+            check.account = std::move(*name);
+        } else {
+            check = Check{};
+        }
+    }
+    return check;
+}
+
+void AccountNames::start(const settings::ApiKeys& keys) {
+    std::vector<std::string> unnamed;
+    for (const settings::ApiKey& key : keys.keys) {
+        if (key.account.empty()) unnamed.push_back(key.key);
+    }
+    if (!unnamed.empty()) {
+        job = std::make_unique<http::Background<std::vector<settings::ApiKey>>>();
+        job->start([unnamed = std::move(unnamed)](const http::Cancel& cancel) -> std::optional<std::vector<settings::ApiKey>> {
+            std::vector<settings::ApiKey> named;
+            for (const std::string& key : unnamed) {
+                if (std::optional<std::string> name = askAccount(key, cancel)) named.push_back({key, std::move(*name)});
+            }
+            return named;
+        });
+    }
+}
+
+std::vector<settings::ApiKey> AccountNames::takeNamed() {
+    if (!job || !job->finished()) return {};
+    std::vector<settings::ApiKey> named = job->take().value_or(std::vector<settings::ApiKey>{});
+    job.reset();
+    return named;
 }
 
 void Registration::submit() {
@@ -58,7 +108,7 @@ void Registration::submit() {
     }
 }
 
-std::optional<std::string> Registration::takeAccepted() {
+std::optional<settings::ApiKey> Registration::takeAccepted() {
     if (util::ready(saved) && !util::take(saved).value_or(false)) {
         status = "Key added, but it could not be saved: you will need to add it again next time.";
     }
@@ -69,8 +119,8 @@ std::optional<std::string> Registration::takeAccepted() {
     switch (done.check.outcome) {
     case Outcome::Valid:
         field.clear();
-        status = "Key added.";
-        return done.key;
+        status = std::format("Key for {} added.", done.check.account);
+        return settings::ApiKey{done.key, done.check.account};
     case Outcome::MissingPermissions:
         status =
             "This key is missing permissions: " + done.check.missing + ". Make a new one with \"account\" and \"progression\" selected.";

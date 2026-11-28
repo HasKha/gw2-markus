@@ -3,11 +3,42 @@
 #include <array>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 // The viewer's own settings, in `<addons>/Markus/viewer.json`.
 namespace viewer::settings {
 
 constexpr const char* FILE_NAME = "viewer.json";
+
+// A GW2 API key the player registered: kept only once /v2/tokeninfo has said it is a key with
+// the permissions api_key.h names.
+struct ApiKey {
+    std::string key;
+    // /v2/account's name for the account it reads, "Name.1234"; empty for a key kept before
+    // names were, until api_key::AccountNames has the API name it.
+    std::string account;
+};
+
+// The keys registered, and the one the account's progress is asked with.
+struct ApiKeys {
+    std::vector<ApiKey> keys;
+    int selected = -1; // into `keys`, -1 for none
+
+    // The selected key, empty for none.
+    std::string selectedKey() const;
+
+    // Adds `key` at the end, or in the place of the one with its key or its account, which a new
+    // key for that account replaces. A key added while none is selected is selected.
+    void add(ApiKey key);
+
+    // Gives `named` its account where its key is kept without one, leaving the selection and a
+    // key already named alone. Whether one was named.
+    bool setAccount(const ApiKey& named);
+
+    // Removes the key at `index`. The one selected is still selected; when it was this one, the
+    // one after it is, or the one before when it was last, or none when it was the only one.
+    void remove(size_t index);
+};
 
 struct Settings {
     // The pack import has been offered: it opens by itself on the first load only.
@@ -88,9 +119,9 @@ struct Settings {
     bool log_slow_frames = false;
     float slow_frame_ms = 5.0f;
 
-    // The player's GW2 API key, empty for none: written only once /v2/tokeninfo has said it is
-    // a key with the permissions api_key.h names.
-    std::string api_key;
+    // The player's GW2 API keys, one of them the one asked with. Saved as "api_keys" and
+    // "api_key_selected"; a file from before them has its "api_key" read as the one key, selected.
+    ApiKeys api_keys;
 };
 
 // Pathing's MarkerInfoDisplayMode.

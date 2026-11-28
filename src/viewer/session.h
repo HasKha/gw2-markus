@@ -215,12 +215,13 @@ private:
     KeptStates states;
 
     // What the GW2 API says: the festivals on; what the registered key says of the account
-    // (achievements and this week's raids); what achievements are, for their tooltips; and the
-    // key in the options.
+    // (achievements and this week's raids); what achievements are, for their tooltips; the key
+    // being registered in the options; and the accounts of keys kept without one.
     behaviors::FestivalFetcher festivals;
     account::Fetcher account_progress;
     achievements::Catalog achievement_details;
     api_key::Registration registration;
+    api_key::AccountNames key_names;
 
     runtime::Installed installed;
     PackFolder pack_folder;

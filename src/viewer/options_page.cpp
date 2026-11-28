@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <string>
 
 #include "pack/attributes.h"
@@ -189,7 +190,7 @@ void Session::drawOptionsPage() {
         ImGui::TreePop();
     }
 
-    if (ui::style::section("api_key", ICON_FA_KEY, "GW2 API Key", true)) {
+    if (ui::style::section("api_key", ICON_FA_KEY, "GW2 API Keys", true)) {
         // How a key is made, the applications page's address a link. When the line has no room
         // for the address, it goes under the words, where the bullet's text starts.
         ImGui::Bullet();
@@ -226,42 +227,59 @@ void Session::drawOptionsPage() {
         ImGui::SameLine();
         ImGui::TextWrapped("Paste the key in the field below and press \"Register\".");
 
-        // The field, or the key registered, as wide as the window leaves beside the wider button,
-        // so that the line keeps its shape when one replaces the other. While a check runs,
-        // Register does nothing.
+        // The field, as wide as the window leaves beside Register. While a check runs, Register
+        // does nothing; a key it finds fit joins the list below (Session::render).
         const bool checking = registration.checking();
-        const float button = ui::style::buttonWidth({"Register", "Remove"});
+        const float button = ui::style::buttonWidth({"Register"});
         ImGui::SetNextItemWidth(
             std::max(ImGui::GetContentRegionAvail().x - button - ImGui::GetStyle().ItemSpacing.x, ImGui::GetFontSize() * 8.0f));
-        if (persisted.api_key.empty()) {
-            const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | (checking ? ImGuiInputTextFlags_ReadOnly : 0);
-            const bool entered = ImGui::InputText("##api_key", &registration.field, flags);
-            ImGui::SameLine();
-            if ((ImGui::Button("Register", ImVec2(button, 0.0f)) || entered) && !checking) registration.submit();
-        } else {
-            // As many asterisks as the key has characters, and nothing to copy it out with.
-            std::string shown = persisted.api_key;
-            ImGui::InputText(
-                "##api_key_registered",
-                shown.data(),
-                shown.size() + 1,
-                ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_Password);
-            ImGui::SameLine();
-            if (ImGui::Button("Remove", ImVec2(button, 0.0f))) {
-                persisted.api_key.clear();
-                saveSettings();
-                // The progress kept was the key's: it goes with it.
-                account_progress.setKey(persisted.api_key, utcNow());
-                account_progress.clearCache();
-                registration.status.clear();
-            }
-        }
+        const ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue | (checking ? ImGuiInputTextFlags_ReadOnly : 0);
+        const bool entered = ImGui::InputText("##api_key", &registration.field, flags);
+        ImGui::SameLine();
+        if ((ImGui::Button("Register", ImVec2(button, 0.0f)) || entered) && !checking) registration.submit();
 
         if (checking) {
             ImGui::Text("Checking the key...");
         } else if (!registration.status.empty()) {
             ImGui::TextWrapped("%s", registration.status.c_str());
         }
+
+        // The keys registered, each by its account, the selected one's the progress the packs
+        // read. The key itself is never shown. Each row's delete button at the right edge, so the
+        // buttons line up; the icon alone, or an x before the font is built.
+        const std::string asked = persisted.api_keys.selectedKey();
+        const char* remove_label = ui::fonts::ready() ? ICON_FA_TRASH : "x";
+        const float remove_x =
+            ImGui::GetWindowContentRegionMax().x - ImGui::CalcTextSize(remove_label).x - ImGui::GetStyle().FramePadding.x * 2.0f;
+        bool picked = false;
+        std::optional<size_t> removed;
+        for (size_t i = 0; i < persisted.api_keys.keys.size(); ++i) {
+            const settings::ApiKey& key = persisted.api_keys.keys[i];
+            const int index = static_cast<int>(i);
+            ImGui::PushID(index);
+            if (ImGui::RadioButton(key.account.empty() ? "Unnamed key" : key.account.c_str(), persisted.api_keys.selected == index)) {
+                persisted.api_keys.selected = index;
+                picked = true;
+            }
+            // Past the name when the window is too narrow for both.
+            const float after_name = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x + ImGui::GetStyle().ItemSpacing.x;
+            if (key.account.empty() && ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("The GW2 API has not said whose account this is yet. Markus asks again at every start.");
+            }
+            ImGui::SameLine(std::max(remove_x, after_name));
+            if (ImGui::Button(remove_label)) removed = i;
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Remove this key");
+            ImGui::PopID();
+        }
+        if (persisted.api_keys.keys.empty()) ImGui::TextColored(ui::style::muted(), "No key registered.");
+        if (removed) {
+            // The progress kept was the selected key's: it goes with it, before the next key's is read.
+            if (static_cast<int>(*removed) == persisted.api_keys.selected) account_progress.clearCache();
+            persisted.api_keys.remove(*removed);
+            registration.status.clear();
+        }
+        if (persisted.api_keys.selectedKey() != asked) account_progress.setKey(persisted.api_keys.selectedKey(), utcNow());
+        if (picked || removed) saveSettings();
 
         if (ImGui::Button(ui::fonts::label(ICON_FA_ROTATE_RIGHT, "Clear Cached API Data").c_str())) {
             account_progress.clearCache();

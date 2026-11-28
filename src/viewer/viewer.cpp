@@ -177,13 +177,14 @@ Session::Session(AddonAPI* nexus, Mumble::Data* mumble)
     }
     persisted = settings::load(folder);
     // Read here, before there is a frame to stall; from here on every file goes through `jobs`.
-    account_progress.open(inFolder(account::CACHE_FILE_NAME), persisted.api_key, utcNow(), &jobs);
+    account_progress.open(inFolder(account::CACHE_FILE_NAME), persisted.api_keys.selectedKey(), utcNow(), &jobs);
     achievement_details.open(inFolder(achievements::CACHE_FILE_NAME), &jobs);
     states.load(folder);
     if (const char* game = api->Paths.GetGameDirectory()) {
         interact_key.open(std::filesystem::path(game) / "addons" / "Nexus" / game_binds::FILE_NAME);
     }
     festivals.start();
+    key_names.start(persisted.api_keys);
     maps.open(inFolder(map::CACHE_FILE_NAME));
 
     script::Host host;
@@ -746,11 +747,18 @@ void Session::render() {
     drawImport();
     // Registers a key the check found fit. From the frame rather than the options page, so a key
     // is kept even if the page closed while the check ran.
-    if (std::optional<std::string> key = registration.takeAccepted()) {
-        persisted.api_key = std::move(*key);
-        account_progress.setKey(persisted.api_key, utcNow());
+    // The account's progress is asked with it when it is selected: the first key, or a new one
+    // for the selected key's account.
+    if (std::optional<settings::ApiKey> key = registration.takeAccepted()) {
+        const std::string asked = persisted.api_keys.selectedKey();
+        persisted.api_keys.add(std::move(*key));
+        if (persisted.api_keys.selectedKey() != asked) account_progress.setKey(persisted.api_keys.selectedKey(), utcNow());
         registration.saving(saveSettings());
     }
+    // A key kept without its account's name gets it, if the player has not removed the key since.
+    bool named = false;
+    for (const settings::ApiKey& key : key_names.takeNamed()) named |= persisted.api_keys.setAccount(key);
+    if (named) saveSettings();
     // Either may have removed a pack, and the prompt below calls into the live map.
     refreshLiveMap(live_map.map_id);
 
