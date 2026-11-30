@@ -132,11 +132,11 @@ TEST_CASE("a category shows only when every ancestor is on", "[runtime]") {
 
     viewer::store::CategoryStates states;
     states.set("a", false, true);
-    const std::vector<char> visible = viewer::runtime::visibleNodes(tree, states);
-    CHECK_FALSE(visible[tree.find("a.b.c")]);
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(tree, states);
+    CHECK_FALSE(visible.nodes[tree.find("a.b.c")]);
 
     states.set("a", true, true);
-    CHECK(viewer::runtime::visibleNodes(tree, states)[tree.find("a.b.c")]);
+    CHECK(viewer::runtime::visibleNodes(tree, states).nodes[tree.find("a.b.c")]);
 }
 
 TEST_CASE("a category is on the map when anything under it is", "[runtime]") {
@@ -162,9 +162,25 @@ TEST_CASE("All Markers off hides every category, and on gives them back", "[runt
     viewer::store::CategoryStates states;
 
     states.set(viewer::runtime::ALL_MARKERS, false, true);
-    CHECK(viewer::runtime::visibleNodes(installed.tree, states) == std::vector<char>{0, 0});
+    CHECK(viewer::runtime::visibleNodes(installed.tree, states).nodes == std::vector<char>{0, 0});
     states.set(viewer::runtime::ALL_MARKERS, true, true);
-    CHECK(viewer::runtime::visibleNodes(installed.tree, states) == std::vector<char>{1, 1});
+    CHECK(viewer::runtime::visibleNodes(installed.tree, states).nodes == std::vector<char>{1, 1});
+}
+
+TEST_CASE("All Markers off hides a marker whose type names no category", "[scene][regression]") {
+    // Such a marker has no toggle of its own, but Pathing still hides it under its root category.
+    // Drawn, it is left on the minimap and in the world with every box off.
+    Built built;
+    viewer::BakedPathables pathables;
+    pathables.markers = {marker({0, 0, 5}, pack::kNoIndex)};
+    viewer::runtime::install(&built.installed, loadedPack("pack", pathables));
+    const viewer::Camera camera = test_camera::axisCamera();
+
+    built.build(camera);
+    CHECK(built.scene.items.size() == 1);
+    built.states.set(viewer::runtime::ALL_MARKERS, false, true);
+    built.build(camera);
+    CHECK(built.scene.items.empty());
 }
 
 TEST_CASE("the live map holds the current map's pathables from every pack", "[runtime]") {
@@ -266,7 +282,7 @@ TEST_CASE("what behaviors filter is left out, or shown at half opacity, and a bo
     live.markers[1].behavior.bounce.phase = viewer::behaviors::BounceState::Phase::Rising;
 
     const viewer::Camera camera = test_camera::axisCamera();
-    const std::vector<char> visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
     viewer::buildScene(live, visible, camera, 5.0f, {}, everyTexture(), &built.scene);
     REQUIRE(built.scene.items.size() == 1);
     CHECK(built.scene.items[0].centre.y == Approx(2.0f)); // risen all the way
@@ -460,7 +476,7 @@ TEST_CASE("cull keeps one face of a rotated marker, and a billboard only on Coun
 
     // The pack open in the editor is culled the same: its author sees what a player will.
     const viewer::runtime::LiveMap live = viewer::runtime::liveMap(built.installed, kMap);
-    const std::vector<char> visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
     viewer::Scene edited;
     viewer::buildScene({viewer::SceneLayer{&live, &visible, everyTexture(), true}}, front, 0.0f, {}, &edited);
     REQUIRE(edited.items.size() == 4);
@@ -547,7 +563,7 @@ TEST_CASE("a pathable fades in over 800 ms once in view, and again when its cate
     viewer::runtime::LiveMap live = viewer::runtime::liveMap(built.installed, kMap);
     const viewer::Camera camera = test_camera::axisCamera();
     const auto alphaAt = [&](float seconds) {
-        const std::vector<char> visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
+        const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
         viewer::runtime::startFadeIns(&live, visible, seconds);
         viewer::buildScene(live, visible, camera, seconds, {}, everyTexture(), &built.scene);
         return built.scene.items.empty() ? 0 : static_cast<int>((built.scene.items[0].colour >> IM_COL32_A_SHIFT) & 0xFF);
@@ -1178,7 +1194,7 @@ TEST_CASE("a trail's ribbon is built once for its live map", "[scene]") {
     Built built;
     installStraightTrail(&built, {0, -1, 2}, {0, -1, 30}, -1.0f, -1.0f);
     const viewer::runtime::LiveMap live = viewer::runtime::liveMap(built.installed, kMap);
-    const std::vector<char> visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
     REQUIRE(live.trails.size() == 1);
     CHECK_FALSE(live.trails[0].ribbon);
 
@@ -1226,7 +1242,7 @@ TEST_CASE("a pathable's image is looked up until it is there, then kept with the
     pathables.trails = {trail};
     viewer::runtime::install(&built.installed, loadedPack("pack", pathables));
     viewer::runtime::LiveMap live = viewer::runtime::liveMap(built.installed, kMap);
-    const std::vector<char> visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
     const viewer::Camera camera = test_camera::axisCamera();
 
     CountedLookup textures;
@@ -1257,7 +1273,7 @@ TEST_CASE("the edited pack's images are looked up every frame, since its files c
     Built built;
     viewer::runtime::install(&built.installed, loadedPack("pack", {{marker({0, 0, 5}, 0)}, {}}));
     const viewer::runtime::LiveMap live = viewer::runtime::liveMap(built.installed, kMap);
-    const std::vector<char> no_nodes;
+    const viewer::runtime::Visible no_nodes;
 
     CountedLookup textures;
     for (int frame = 0; frame < 3; ++frame) {

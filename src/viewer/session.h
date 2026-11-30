@@ -96,7 +96,7 @@ struct KeptStates {
 // Which nodes of the tree show by the category toggles, worked out again only when the toggles
 // or the tree moved.
 struct VisibleNodes {
-    std::vector<char> nodes;
+    runtime::Visible nodes;
     uint64_t states_revision = ~0ull;
     uint64_t tree_revision = ~0ull;
 

@@ -6,7 +6,7 @@ namespace viewer {
 
 namespace {
 
-const std::vector<char> kNoNodes;
+const runtime::Visible kNoNodes;
 
 } // namespace
 

@@ -175,7 +175,7 @@ void appendLayer(
     std::vector<SceneItem>* markers,
     Scene* out) {
     const runtime::LiveMap& live = *layer.live;
-    const std::vector<char>& visible = *layer.visible;
+    const runtime::Visible& visible = *layer.visible;
 
     for (const runtime::LiveMarker& live_marker : live.markers) {
         const BakedMarker& marker = live_marker.marker;
@@ -352,7 +352,7 @@ void buildScene(const std::vector<SceneLayer>& layers, const Camera& camera, flo
 
 void buildScene(
     const runtime::LiveMap& live,
-    const std::vector<char>& visible,
+    const runtime::Visible& visible,
     const Camera& camera,
     float seconds,
     const WorldOptions& options,

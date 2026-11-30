@@ -241,7 +241,7 @@ private:
 // One live map going onto the map.
 struct Layer {
     const runtime::LiveMap* live = nullptr;
-    const std::vector<char>* visible = nullptr; // runtime::visibleNodes over its nodes
+    const runtime::Visible* visible = nullptr; // runtime::visibleNodes over its nodes
     TextureLookup texture;
     TrailCache* trails = nullptr; // its own: a cache keeps one live map's lines
     // The pack open in the editor, whose cache drops an image whose file changes: its images are
@@ -265,7 +265,7 @@ void build(
 // its lines from one frame to the next.
 void build(
     const runtime::LiveMap& live,
-    const std::vector<char>& visible,
+    const runtime::Visible& visible,
     const map::MapDetails& details,
     const MumbleState& mumble,
     const Options& options,

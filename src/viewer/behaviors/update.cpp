@@ -353,7 +353,7 @@ void Screen::removeInfo(const std::string& text) {
     info_closed = false;
 }
 
-void update(runtime::LiveMap* live, const std::vector<char>& visible, const Host& host, const Frame& frame) {
+void update(runtime::LiveMap* live, const runtime::Visible& visible, const Host& host, const Frame& frame) {
     Runner runner(live, host, frame);
 
     // SmallInteract.DoUpdate's subtle timer, which it runs whether or not the gear shows.

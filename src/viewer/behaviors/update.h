@@ -93,7 +93,7 @@ struct Frame {
 
 // One frame of every live marker and trail under a category `visible` shows, as
 // runtime::visibleNodes gives it: filters, scripts' once and tick, and focus.
-void update(runtime::LiveMap* live, const std::vector<char>& visible, const Host& host, const Frame& frame);
+void update(runtime::LiveMap* live, const runtime::Visible& visible, const Host& host, const Frame& frame);
 
 // The interact key: every focused marker is interacted with, as SharedPackState's
 // OnInteractPressed does.

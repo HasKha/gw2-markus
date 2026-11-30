@@ -78,14 +78,20 @@ void clear(Installed* installed);
 // empty id. Off hides every pack, as Pathing's root category does.
 constexpr const char* ALL_MARKERS = "";
 
-// Per node of `tree`, whether what is under it shows: it and every ancestor are on, and All
-// Markers is.
-std::vector<char> visibleNodes(const registry::CategoryTree& tree, const store::CategoryStates& states);
+// What the category toggles let show, from visibleNodes. Left as it is built, it shows everything:
+// the editor's pack, whose pathables belong to no node, is drawn so.
+struct Visible {
+    std::vector<char> nodes; // per node of the tree: it and every ancestor are on, and All Markers is
+    // A pathable whose type names no category has no toggle of its own, so All Markers alone
+    // decides it, as Pathing's root category does.
+    bool uncategorised = true;
+};
 
-// Whether a pathable under `node` shows, by `visible` from visibleNodes. One whose type names
-// no category has nothing to turn off, so it shows.
-inline bool nodeVisible(size_t node, const std::vector<char>& visible) {
-    return node >= visible.size() || visible[node];
+Visible visibleNodes(const registry::CategoryTree& tree, const store::CategoryStates& states);
+
+// Whether a pathable under `node` shows, by `visible` from visibleNodes.
+inline bool nodeVisible(size_t node, const Visible& visible) {
+    return node < visible.nodes.size() ? visible.nodes[node] != 0 : visible.uncategorised;
 }
 
 // LiveMarker::in_view_since until its first frame in view, and again whenever its category is
@@ -172,6 +178,6 @@ LiveMap liveMap(const Installed& installed, int map_id);
 // one new on the live map, made by a script, or whose category was turned back on. Pathing's
 // PathingEntity starts it at the first update after it is made or while its category was
 // inactive; being filtered or hidden by a script starts none.
-void startFadeIns(LiveMap* live, const std::vector<char>& visible, double seconds);
+void startFadeIns(LiveMap* live, const Visible& visible, double seconds);
 
 } // namespace viewer::runtime

@@ -97,7 +97,7 @@ ui::map_menu::ClickTracker right_click; // window thread only
 std::atomic<bool> right_clicked{false};
 
 constexpr const char* kMenuPopup = "##marker_pack_menu";
-const std::vector<char> kNoNodes;
+const runtime::Visible kNoNodes;
 
 std::unique_ptr<Session> session;
 

@@ -145,7 +145,7 @@ void backToFront(const std::vector<T>& items, std::vector<DepthKey>* keys) {
 // One live map going into the scene.
 struct SceneLayer {
     const runtime::LiveMap* live = nullptr;
-    const std::vector<char>* visible = nullptr; // runtime::visibleNodes over its nodes
+    const runtime::Visible* visible = nullptr; // runtime::visibleNodes over its nodes
     TextureLookup texture;
     // The pack open in the editor: its items carry their pathable, and keep no texture when
     // their image is missing — see SceneItem. Drawn as every other pack is, so its author sees
@@ -162,7 +162,7 @@ void buildScene(const std::vector<SceneLayer>& layers, const Camera& camera, flo
 // The same over one live map, `visible` being runtime::visibleNodes.
 void buildScene(
     const runtime::LiveMap& live,
-    const std::vector<char>& visible,
+    const runtime::Visible& visible,
     const Camera& camera,
     float seconds,
     const WorldOptions& options,

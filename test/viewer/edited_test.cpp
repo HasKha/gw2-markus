@@ -146,7 +146,7 @@ TEST_CASE("an edit keeps when the edited pack's markers came into view; what is 
     const corpus::TempDir temp("edited_fade_in");
     pack::Pack model = editedPack(temp);
     FakeTrails trails;
-    const std::vector<char> no_nodes;
+    const viewer::runtime::Visible no_nodes;
 
     viewer::edited::EditedLive edited;
     std::vector<char> shown{1, 0, 1, 1};
@@ -226,7 +226,7 @@ TEST_CASE("the edited layer names its pathables and keeps what has no image", "[
     const viewer::TextureLookup textures = [](size_t, const std::string& path) {
         return path == "b.png" ? nullptr : viewer::test::fakeTexture();
     };
-    const std::vector<char> no_nodes;
+    const viewer::runtime::Visible no_nodes;
     viewer::Scene scene;
     viewer::buildScene(
         {viewer::SceneLayer{&installed_live, &no_nodes, textures, false}, viewer::SceneLayer{&edited.live, &no_nodes, textures, true}},
@@ -259,7 +259,7 @@ TEST_CASE("an edited trail's quads say they are trail", "[edited][scene]") {
 
     viewer::Camera camera = test_camera::axisCamera();
     camera.map_id = kTrailMap;
-    const std::vector<char> no_nodes;
+    const viewer::runtime::Visible no_nodes;
     const viewer::TextureLookup textures = [](size_t, const std::string&) { return viewer::test::fakeTexture(); };
     viewer::Scene scene;
     viewer::buildScene({viewer::SceneLayer{&edited.live, &no_nodes, textures, true}}, camera, 0.0f, {}, &scene);

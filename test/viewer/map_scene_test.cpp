@@ -13,6 +13,7 @@
 #include "viewer/live/runtime.h"
 #include "viewer/maps/map.h"
 #include "viewer/maps/map_scene.h"
+#include "viewer/store.h"
 #include "viewer/ui/map_menu.h"
 
 using namespace viewer;
@@ -220,14 +221,28 @@ TEST_CASE("map scene: what is off, gone, filtered or without its icon is not on 
     const map::MapDetails details = squareKilometre();
     map_scene::TrailCache trails;
     map_scene::MapScene scene;
-    map_scene::build(live, {0}, details, mumble(), {}, 1.0f, 1.0f, everyTexture(), &trails, &scene);
+    map_scene::build(live, {{0}}, details, mumble(), {}, 1.0f, 1.0f, everyTexture(), &trails, &scene);
     REQUIRE(scene.icons.size() == 1);
     CHECK(scene.icons[0].marker == 0);
 
     map_scene::Options ghosts;
     ghosts.show_hidden = true;
-    map_scene::build(live, {0}, details, mumble(), ghosts, 1.0f, 1.0f, everyTexture(), &trails, &scene);
+    map_scene::build(live, {{0}}, details, mumble(), ghosts, 1.0f, 1.0f, everyTexture(), &trails, &scene);
     CHECK(scene.icons.size() == 2);
+}
+
+TEST_CASE("map scene: All Markers off leaves a marker or trail of no category off the minimap", "[regression]") {
+    runtime::LiveMap live;
+    live.markers.push_back(marker({500, 0, 500})); // no node: its type names no category
+    live.trails.push_back(trail({{500, 0, 500}, {510, 0, 500}}));
+    store::CategoryStates states;
+    states.set(runtime::ALL_MARKERS, false, true);
+
+    map_scene::TrailCache trails;
+    map_scene::MapScene scene;
+    map_scene::build(live, runtime::visibleNodes({}, states), squareKilometre(), mumble(), {}, 1.0f, 1.0f, everyTexture(), &trails, &scene);
+    CHECK(scene.icons.empty());
+    CHECK(scene.paths.empty());
 }
 
 TEST_CASE("map scene: nothing is drawn on the Super Adventure Box's maps") {
@@ -420,7 +435,7 @@ TEST_CASE("map scene: every layer's icons are sorted together, and each keeps it
     edited.markers = {marker({300, 0, 300})};
     edited.trails.push_back(trail({{400, 0, 400}, {450, 0, 450}, {500, 0, 400}}));
 
-    const std::vector<char> no_nodes;
+    const runtime::Visible no_nodes;
     map_scene::TrailCache installed_trails;
     map_scene::TrailCache edited_trails;
     map_scene::MapScene scene;

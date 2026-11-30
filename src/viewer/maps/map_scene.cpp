@@ -349,7 +349,7 @@ void build(
 
     for (size_t layer = 0; layer < layers.size(); ++layer) {
         const runtime::LiveMap& live = *layers[layer].live;
-        const std::vector<char>& visible = *layers[layer].visible;
+        const runtime::Visible& visible = *layers[layer].visible;
         const TextureLookup& texture = layers[layer].texture;
 
         const std::shared_ptr<const TrailLines> lines = layers[layer].trails->get(live, details);
@@ -405,7 +405,7 @@ void build(
 
 void build(
     const runtime::LiveMap& live,
-    const std::vector<char>& visible,
+    const runtime::Visible& visible,
     const map::MapDetails& details,
     const MumbleState& mumble,
     const Options& options,

@@ -132,7 +132,7 @@ TEST_CASE("the scene over the corpus's busiest maps, timed", "[.bench]") {
         viewer::runtime::install(&installed, std::move(loaded));
     }
     const viewer::store::CategoryStates states;
-    const std::vector<char> visible = viewer::runtime::visibleNodes(installed.tree, states);
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(installed.tree, states);
 
     // Trail points per map, over every pack.
     std::map<int, size_t> points_on;

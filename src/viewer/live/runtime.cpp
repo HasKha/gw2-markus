@@ -52,14 +52,16 @@ void clear(Installed* installed) {
     ++installed->revision;
 }
 
-std::vector<char> visibleNodes(const registry::CategoryTree& tree, const store::CategoryStates& states) {
+Visible visibleNodes(const registry::CategoryTree& tree, const store::CategoryStates& states) {
+    Visible visible;
+    visible.nodes.assign(tree.nodes.size(), 0);
+    visible.uncategorised = states.enabled(ALL_MARKERS, true);
+    if (!visible.uncategorised) return visible;
     // Parents come before their children, so one pass in order sees every parent decided.
-    std::vector<char> visible(tree.nodes.size(), 0);
-    if (!states.enabled(ALL_MARKERS, true)) return visible;
     for (size_t i = 0; i < tree.nodes.size(); ++i) {
         const registry::Category& node = tree.nodes[i];
-        const bool parent_visible = node.parent == pack::kNoIndex || visible[node.parent];
-        visible[i] = parent_visible && states.enabled(node.id, node.default_toggle);
+        const bool parent_visible = node.parent == pack::kNoIndex || visible.nodes[node.parent];
+        visible.nodes[i] = parent_visible && states.enabled(node.id, node.default_toggle);
     }
     return visible;
 }
@@ -82,7 +84,7 @@ std::vector<char> nodesOnMap(const registry::CategoryTree& tree, const LiveMap& 
     return on_map;
 }
 
-void startFadeIns(LiveMap* live, const std::vector<char>& visible, double seconds) {
+void startFadeIns(LiveMap* live, const Visible& visible, double seconds) {
     const auto start = [&](size_t node, double* in_view_since) {
         if (!nodeVisible(node, visible)) {
             *in_view_since = kNotInView;

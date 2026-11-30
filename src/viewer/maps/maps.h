@@ -40,7 +40,7 @@ public:
         double seconds = 0.0;
 
         const runtime::LiveMap* live = nullptr;
-        const std::vector<char>* visible = nullptr;
+        const runtime::Visible* visible = nullptr;
         TextureLookup texture;
         // The pack open in the editor, if any, whose markers belong to no node of the tree.
         const runtime::LiveMap* edited = nullptr;
