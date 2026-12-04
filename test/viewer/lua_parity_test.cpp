@@ -88,6 +88,7 @@ const std::map<std::string, std::string> INTERPRETER_DIFFERENCES = {
     {R"(op "a" >= true)", SWAPPED_COMPARISON},
     {"nil-floor-division-type", "NeoLua's // gives an integer, of floats too"},
     {"globals-g-is-the-environment", "NeoLua compiles _G to the environment, which has no _G of its own: _G._G is nil"},
+    {"error-number-index-string-key", "NeoLua raises for x[\"Guid\"] of a number and not for x.Guid, which Lua compiles to the same read"},
 };
 
 // Where NeoLua fails and Markus does not. A pack that works in Pathing never gets there, so

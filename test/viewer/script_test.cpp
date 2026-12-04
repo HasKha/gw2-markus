@@ -64,6 +64,7 @@ struct Scripted {
         host.show_info = [this](const std::string& text) { screen.addInfo(text); };
         host.hide_info = [this](const std::string& text) { screen.removeInfo(text); };
         host.call_budget = std::chrono::milliseconds(50);
+        host.heap_limit = size_t{64} * 1024 * 1024;
         engine = std::make_unique<viewer::script::Engine>(host);
     }
 
@@ -143,6 +144,85 @@ TEST_CASE("a script stuck in a loop is stopped", "[viewer][script]") {
         s.engine->console.messages()[s.engine->console.messages().size() - 2].text,
         Catch::Matchers::ContainsSubstring("script stopped"));
     CHECK(s.run("after = 1"));
+}
+
+TEST_CASE("a script is still stopped once a file it requires has run", "[viewer][script][regression]") {
+    // The required file's call ended the budget of the call that required it.
+    Scripted s("script_budget_after_require", "Pack:Require(\"scripts/counted\")\nwhile true do end\n");
+    s.engine->loadPacks();
+    bool stopped = false;
+    for (const auto& message : s.engine->console.messages()) stopped |= message.text.find("script stopped") != std::string::npos;
+    CHECK(stopped);
+    CHECK(s.eval("required") == "1");
+}
+
+TEST_CASE("a script that takes too much memory is stopped, and the next one runs", "[viewer][script]") {
+    Scripted s("script_heap_limit");
+    // Past the test's limit in one allocation, then in many that each fit.
+    REQUIRE_FALSE(s.run("local s = string.rep('x', 1 << 27)"));
+    CHECK_THAT(
+        s.engine->console.messages()[s.engine->console.messages().size() - 2].text,
+        Catch::Matchers::ContainsSubstring("not enough memory"));
+    CHECK_FALSE(s.run("hoard = {} for i = 1, 1000 do hoard[i] = string.rep('x', 1 << 20) .. i end"));
+    CHECK(s.run("hoard = nil after = 1"));
+    CHECK(s.eval("after") == "1");
+}
+
+TEST_CASE("a finalizer never runs, as NeoLua has none, and the metatable keeps its __gc", "[viewer][script]") {
+    // Lua runs __gc with hooks off, so the budget could not stop one, and runs the last of them
+    // as the state closes on a map change, after the engine's context is gone.
+    Scripted s("script_no_finalizer");
+    CHECK(s.run(R"(
+setmetatable({}, {__gc = function() finalized = true end})
+local meta = {__gc = function() end}
+local t = {}
+same = setmetatable(t, meta) == t
+kept = getmetatable(t) == meta and rawget(meta, "__gc") ~= nil
+for i = 1, 200000 do local garbage = {} end
+)"));
+    CHECK(s.eval("finalized") == "");
+    CHECK(s.eval("same") == "True");
+    CHECK(s.eval("kept") == "True");
+    CHECK(s.errors() == 0);
+
+    // Otherwise Lua's: nil clears, and a protected metatable or a wrong argument is refused.
+    CHECK(s.eval("getmetatable(setmetatable(setmetatable({}, {}), nil))") == "");
+    CHECK(s.run("locked = setmetatable({}, {__metatable = 'locked'})"));
+    for (const char* refused : {"setmetatable(locked, {})", "setmetatable(1, {})", "setmetatable({}, 1)"}) {
+        INFO(refused);
+        CHECK_FALSE(s.run(refused));
+        CHECK_THAT(
+            s.engine->console.messages()[s.engine->console.messages().size() - 2].text,
+            Catch::Matchers::ContainsSubstring("test.lua:1:"));
+    }
+}
+
+TEST_CASE("a script-* function found through the globals' __index is called, as Pathing's lookup is not raw", "[viewer][script]") {
+    Scripted s("script_global_index", R"(
+setmetatable(_G, {__index = function(t, k) if k == "Provided" then return function() return true end end end})
+)");
+    s.engine->loadPacks();
+    const auto called = s.engine->callBehavior({"Provided", {}}, viewer::behaviors::Entity{false, 0}, viewer::behaviors::Hook::Once, false);
+    CHECK(called == true);
+    CHECK(s.errors() == 0);
+}
+
+TEST_CASE("a globals' __index that errors while a script-* function is looked up stays in Lua", "[viewer][script][regression]") {
+    // Looked up outside any protected call, its error had nowhere to go but sol's panic.
+    Scripted s("script_global_index_error", "setmetatable(_G, {__index = function(t, k) return {} + 1 end})\n");
+    s.engine->loadPacks();
+    std::optional<bool> result;
+    CHECK_NOTHROW(
+        result = s.engine->callBehavior({"Missing", {}}, viewer::behaviors::Entity{false, 0}, viewer::behaviors::Hook::Once, false));
+    CHECK_FALSE(result.has_value());
+    CHECK(s.errors() == 1);
+}
+
+TEST_CASE("a globals' __index stuck in a loop while a script-* function is looked up is stopped", "[viewer][script]") {
+    Scripted s("script_global_index_loop", "setmetatable(_G, {__index = function() while true do end end})\n");
+    s.engine->loadPacks();
+    CHECK_FALSE(s.engine->callBehavior({"Missing", {}}, viewer::behaviors::Entity{false, 0}, viewer::behaviors::Hook::Once, false));
+    CHECK_THAT(s.engine->console.messages().back().text, Catch::Matchers::ContainsSubstring("script stopped"));
 }
 
 TEST_CASE("the sandbox is Pathing's: no io, no loading code, no debug", "[viewer][script]") {

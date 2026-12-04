@@ -203,7 +203,7 @@ TEST_CASE("slow frames are not logged unless asked, and the threshold is kept wi
     const corpus::TempDir temp("settings_slow_frames");
     const viewer::settings::Settings defaults = viewer::settings::load(temp.path());
     CHECK_FALSE(defaults.log_slow_frames);
-    CHECK(defaults.slow_frame_ms == 5.0f);
+    CHECK(defaults.slow_frame_ms == 10.0f);
 
     viewer::settings::Settings settings;
     settings.log_slow_frames = true;

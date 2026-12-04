@@ -124,10 +124,13 @@ struct Settings {
     float map_dpi_custom = 1.0f;
 
     // Ours, the Development section's: a frame in which our own work takes more than
-    // `slow_frame_ms` goes to Nexus's log (frame_log.h). Our work is a few tenths of a millisecond
-    // a frame, as the log shows in game; 5 ms is a third of a frame at 60 fps.
+    // `slow_frame_ms` goes to Nexus's log (frame_log.h), once the player turns it on: on a slow
+    // machine every frame could be one, a line a second in the log for as long as it plays. Our work
+    // is a few tenths of a millisecond a frame, as the log shows in game; 10 ms is more than half a
+    // frame at 60 fps. GoodRender and Community Challenge Mode log theirs the same way, at the same
+    // threshold.
     bool log_slow_frames = false;
-    float slow_frame_ms = 5.0f;
+    float slow_frame_ms = 10.0f;
 
     // The player's GW2 API keys, one of them the one asked with. Saved as "api_keys" and
     // "api_key_selected"; a file from before them has its "api_key" read as the one key, selected.

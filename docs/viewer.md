@@ -170,8 +170,12 @@ Scripts are written against Pathing's NeoLua API, .NET objects exposed almost as
   through the pack's files. NeoLua's extras are left out until a pack calls one. `os` keeps
   `LuaLibraryOS.cs`'s quirks. `table.ToLson`/`FromLson` are NeoLua's, and so is `math`, with what 5.4
   dropped (`atan2`, `pow`, ...); what 5.4 added and NeoLua lacks (`string.pack`, `coroutine.close`) is gone.
+  `__gc` never runs, as NeoLua has no finalizers.
 - **A script error never escapes**: every call is protected, errors go to the console with pack, file and
   line, and a call past `Host::call_budget` is stopped by a count hook. Each pack's frame time is shown.
+  **The host runs no Lua outside a protected call**, since an error there is sol's panic and the game's
+  crash: anything a script can reach, a metatable on `_G` included, is called through `timedCall`. Inside
+  one the heap stops at `Host::heap_limit`.
 - **`Storage`** is one store across packs, keyed `namespace\name`, in `kv.json`, written at most every five
   seconds.
 - **The census**: a member a script reads that the table lacks is logged once and returns nil; so is a

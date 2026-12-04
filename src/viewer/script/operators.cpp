@@ -5,9 +5,10 @@
 
 #include "viewer/script/api.h"
 
-// NeoLua's operators on nil and the booleans, as metatables on those two types, which Lua lets
-// any type have through its C API. What each does was measured with scripts/neolua_oracle, and
-// the "op ..." cases of test/viewer/lua_parity/cases.lua are the table this follows.
+// NeoLua's operators on nil and the booleans, and its member reads on the booleans and numbers, as
+// metatables on those types, which Lua lets any type have through its C API. What each does was
+// measured with scripts/neolua_oracle, and the "op ..." and "...-index-..." cases of
+// test/viewer/lua_parity/cases.lua are the table this follows.
 //
 // NeoLua converts an operand to the other's type where .NET can: nil and false to 0, true to 1.
 // An arithmetic or bitwise operator converts only its left operand, so nil + 1 is 1 and
@@ -195,6 +196,16 @@ void setBinaryOperators(sol::table meta) {
     meta[sol::meta_function::concatenation] = concat;
 }
 
+// x.Name of a number or a boolean: NeoLua looks the name up among the type's .NET members and
+// gives nil for none, where Lua raises; Hero's countdown.lua reads .Guid off a 0. NeoLua raises
+// for x[key], but Lua compiles x["Name"] to the same read as x.Name, so only a key that is no
+// string can raise here.
+sol::object memberOfValue(sol::this_state state, const sol::object& self, const sol::object& key) {
+    if (key.get_type() == sol::type::string) return sol::make_object(state, sol::lua_nil);
+    lua_State* L = state;
+    raise(L, std::string("attempt to index a ") + typeName(L, self) + " value");
+}
+
 // Sets `meta` as the metatable every value of the type of `push`'s value shares.
 template <class Push>
 void setTypeMetatable(lua_State* L, Push push, const sol::table& meta) {
@@ -220,7 +231,13 @@ void setNeoLuaOperators(sol::state_view lua) {
     setBinaryOperators(boolean_meta);
     boolean_meta[sol::meta_function::unary_minus] = [](const sol::object& value) { return -static_cast<double>(integerOf(value)); };
     boolean_meta[sol::meta_function::bitwise_not] = [](const sol::object& value) { return ~integerOf(value); };
+    boolean_meta[sol::meta_function::index] = memberOfValue;
     setTypeMetatable(L, [](lua_State* state) { lua_pushboolean(state, 0); }, boolean_meta);
+
+    // A number keeps Lua's operators; only its members are NeoLua's.
+    sol::table number_meta = lua.create_table();
+    number_meta[sol::meta_function::index] = memberOfValue;
+    setTypeMetatable(L, [](lua_State* state) { lua_pushinteger(state, 0); }, number_meta);
 }
 
 } // namespace viewer::script

@@ -54,7 +54,7 @@ is handed, and `test/viewer/test_camera.h` is a camera with hand-written project
 |---|---|
 | `corpus_test.cpp`, `bake_test.cpp` | every pack parses, saves stably, bakes; a baked value equals the editor's effective value |
 | `script_test.cpp` | one case per API rule: call styles, census, errors and budget, sandbox, `os`, LSON |
-| `script_corpus_test.cpp` | every corpus `pack.lua` on each of its maps: reset, load, three ticks, every `script-*` function its pathables name, three ticks more for what those set going. Fails on any console error, and on census entries for Hero's pack and Teh's Trails. A pack's own bug, which Pathing raises too, goes in `kPackBugs` with the reason |
+| `script_corpus_test.cpp` | every corpus `pack.lua` on each of its maps: reset, load, three ticks, every `script-*` function its pathables name, three ticks more for what those set going, then the clock jumped two minutes and every marker focused and triggered again, which reaches what an ended timer leaves. Fails on any console error, and on census entries for Hero's pack and Teh's Trails. A pack's own bug, which Pathing raises too, goes in `kPackBugs` with the reason |
 | `behavior_test.cpp`, `behavior_data_test.cpp` | each filter and modifier against a hand-set MumbleLink; attributes, cron, timers, festivals |
 | `lua_parity_test.cpp` | every case of `lua_parity/cases.lua` against NeoLua's output for it, and the libraries' names against NeoLua's; each difference listed with its reason, and a listed one that has gone away fails |
 | `interaction_test.cpp` | the info window's layout, and that only its close button takes the mouse |

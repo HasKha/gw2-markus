@@ -628,7 +628,6 @@ void bindGlobals(sol::state_view lua, sol::table env) {
           "rawlen",
           "rawset",
           "select",
-          "setmetatable",
           "tonumber",
           "type",
           "_VERSION",
@@ -651,6 +650,40 @@ void bindGlobals(sol::state_view lua, sol::table env) {
         return sol::state_view(state)["getmetatable"](value).get<sol::object>();
     };
     setNeoLuaOperators(lua);
+
+    // setmetatable is Lua's, but never marks a table for finalizing: NeoLua has no finalizers,
+    // and Lua's run with hooks off, out of the budget's reach, and as the state closes, after the
+    // context they would reach is gone. Lua marks a table if its metatable has __gc as it is
+    // set, so the field is set aside for that moment and put back as the script wrote it.
+    env["setmetatable"] = [](sol::this_state state, sol::variadic_args args) {
+        const sol::object table = argument(args, 0);
+        const sol::object meta = argument(args, 1);
+        // A missing metatable is nil, as LuaSetMetaTable's .NET parameter makes it.
+        const bool clears = meta.get_type() == sol::type::lua_nil;
+        if (table.get_type() != sol::type::table) {
+            raise(
+                state,
+                std::string("bad argument #1 to 'setmetatable' (table expected, got ") +
+                    lua_typename(state, static_cast<int>(table.get_type())) + ")");
+        }
+        if (!clears && meta.get_type() != sol::type::table) raise(state, "bad argument #2 to 'setmetatable' (nil or table expected)");
+
+        lua_State* L = state;
+        table.push(L);
+        if (luaL_getmetafield(L, -1, "__metatable") != LUA_TNIL) {
+            lua_pop(L, 2);
+            raise(state, "cannot change a protected metatable");
+        }
+
+        const sol::object gc = clears ? sol::make_object(state, sol::lua_nil) : meta.as<sol::table>().raw_get<sol::object>("__gc");
+        const bool sets_gc = gc.get_type() != sol::type::lua_nil;
+        if (sets_gc) meta.as<sol::table>().raw_set("__gc", sol::lua_nil);
+        meta.push(L);
+        lua_setmetatable(L, -2);
+        lua_pop(L, 1);
+        if (sets_gc) meta.as<sol::table>().raw_set("__gc", gc);
+        return table;
+    };
 
     // PathingGlobal's next returns the key and its value always, nil and nil at the end.
     const sol::function next_function =

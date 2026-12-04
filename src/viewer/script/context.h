@@ -17,15 +17,26 @@
 // lua_State through script::context(). Built with the state and thrown away with it.
 namespace viewer::script {
 
+// What the state's allocator counts, and whether it may refuse: only inside a call into a
+// script, since an allocation the host makes with no protected call around it has nowhere to
+// report a failure but Lua's panic.
+struct Heap {
+    size_t bytes = 0; // garbage not yet collected included
+    size_t limit = 0; // Host::heap_limit
+    bool in_call = false;
+};
+
 struct Context {
-    Context(const Host& host, Console& console, Census& census)
+    Context(const Host& host, Console& console, Census& census, Heap& heap)
         : host(host)
         , console(console)
-        , census(census) {}
+        , census(census)
+        , heap(heap) {}
 
     const Host& host;
     Console& console;
     Census& census;
+    Heap& heap;
 
     // The globals every chunk runs in: Pathing's PathingGlobal.
     sol::environment env;

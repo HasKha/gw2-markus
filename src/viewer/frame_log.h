@@ -8,7 +8,10 @@
 // The slow-frame log, the Development section's: a frame in which our own work took long, as one
 // line in Nexus's log saying how long, where it went, how long the whole frame was, and what was
 // going on. Our share alone decides: the whole frame is the game's and every addon's, and is slow
-// for reasons none of ours.
+// for reasons none of ours. GoodRender and Community Challenge Mode write the same line, worded
+// alike, from their own frame_timing: a report holding all three reads as one. GoodRender's also
+// counts what it drew for us -- our quads, and the textures it first gave mip levels -- which our
+// `moments` step, timing only our callback, never sees.
 namespace viewer::frame_log {
 
 // Where our share of one frame went, in milliseconds.

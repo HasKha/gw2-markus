@@ -662,6 +662,36 @@ x()
 local x
 print(x.y)
 
+-- case: number-index-member
+-- Hero's countdown.lua reads .Guid off a slot it reset to 0.
+local slot = { 0 }
+print(slot[1].Guid)
+print(slot[1].Guid == nil)
+
+-- case: float-index-member
+local x = 0.5
+print(x.Guid)
+
+-- case: error-number-index-integer-key
+local x = 7
+print(x[1])
+
+-- case: error-number-index-string-key
+local x = 7
+print(x["Guid"])
+
+-- case: boolean-index-member
+local b = true
+print(b.Guid)
+
+-- case: error-boolean-index-integer-key
+local b = true
+print(b[1])
+
+-- case: error-number-method-call
+local x = 0
+x:Guid()
+
 -- case: print-trailing-nil
 local function none() end
 local function one_nil() return nil end

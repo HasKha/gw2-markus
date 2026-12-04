@@ -66,6 +66,12 @@ struct Host {
     // working script needs — Hero's heaviest file loads in milliseconds — and short enough
     // that a script stuck in a loop costs the player a hitch rather than the game.
     std::chrono::milliseconds call_budget{2000};
+
+    // How large the Lua heap may grow while a script runs, garbage included; an allocation past
+    // it fails as Lua's own out-of-memory does, an error the call reports. Far past what a
+    // working script holds (the corpus's, loaded and ticking, under a megabyte) and far short
+    // of what would leave the game, whose process this is, short of memory itself.
+    size_t heap_limit = size_t{512} * 1024 * 1024;
 };
 
 constexpr size_t kNoMenu = static_cast<size_t>(-1);

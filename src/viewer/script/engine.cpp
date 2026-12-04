@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <numeric>
 #include <unordered_map>
 #include <variant>
@@ -59,14 +60,38 @@ std::string errorText(const sol::protected_function_result& result) {
     return error.what();
 }
 
-// Calls `function` with the budget armed, adding the time it took to `pack`'s frame.
+// The state's allocator: realloc, counting what it holds, and refusing to grow past the limit
+// inside a call into a script. A refusal is Lua's own out-of-memory error, raised in that call.
+void* allocate(void* user, void* block, size_t old_size, size_t new_size) {
+    Heap& heap = *static_cast<Heap*>(user);
+    // With no block, old_size is the kind of object Lua is making, not a size.
+    const size_t held = block ? old_size : 0;
+    void* moved = nullptr;
+    if (new_size == 0) {
+        std::free(block);
+        heap.bytes -= held;
+    } else if (!heap.in_call || new_size <= held || heap.bytes - held + new_size <= heap.limit) {
+        moved = std::realloc(block, new_size);
+        if (moved) heap.bytes = heap.bytes - held + new_size;
+    }
+    return moved;
+}
+
+// Calls `function` with the budget armed and the heap limited, adding the time it took to
+// `pack`'s frame. A call made from inside another, a Require from pack.lua, has a budget of
+// its own, and the time it took is not the outer call's: each file gets what one file gets.
 template <class... Args>
 sol::protected_function_result timedCall(Context& ctx, size_t pack, const sol::protected_function& function, Args&&... args) {
     const Clock::time_point start = Clock::now();
+    const Clock::time_point outer_deadline = ctx.deadline;
+    const bool outer_in_call = ctx.heap.in_call;
     ctx.deadline = start + ctx.host.call_budget;
+    ctx.heap.in_call = true;
     sol::protected_function_result result = function(std::forward<Args>(args)...);
-    ctx.deadline = Clock::time_point::max();
-    if (pack < ctx.frame_seconds.size()) ctx.frame_seconds[pack] += std::chrono::duration<double>(Clock::now() - start).count();
+    const Clock::duration took = Clock::now() - start;
+    ctx.deadline = outer_in_call ? outer_deadline + took : Clock::time_point::max();
+    ctx.heap.in_call = outer_in_call;
+    if (pack < ctx.frame_seconds.size()) ctx.frame_seconds[pack] += std::chrono::duration<double>(took).count();
     return result;
 }
 
@@ -174,12 +199,20 @@ sol::object requireScript(sol::state_view lua, size_t pack, const std::string& n
 
 struct Engine::State {
     State(const Host& host, Console& console, Census& census)
-        : context(host, console, census) {}
+        : heap{.limit = host.heap_limit}
+        , lua(sol::default_at_panic, allocate, &heap)
+        , context(host, console, census, heap) {}
 
+    Heap heap; // the allocator's, so it outlives the state
     // Declared before the context, so destroyed after it: everything the context holds is a
-    // reference into this state.
+    // reference into this state. Closing it runs no script, since setmetatable never marks a
+    // table for finalizing (bindGlobals), so nothing reaches the context once it is gone.
     sol::state lua;
     Context context;
+
+    // t[k], called protected and on the budget: the globals' __index, which a script may set,
+    // runs Lua of its own.
+    sol::protected_function index;
 
     // script-* functions found by name, so a lookup that ignores case is paid once. Only
     // what was found is kept: a script may define a function later.
@@ -225,6 +258,7 @@ void Engine::reset() {
     bindValues(lua);
     bindWorld(lua);
     bindGlobals(lua, ctx.env);
+    state->index = lua.safe_script("return function(t, k) return t[k] end");
 
     frame_history.assign(ctx.frame_seconds.size(), {});
     console.push(Level::System, "system", "Loaded new environment.");
@@ -300,10 +334,21 @@ std::optional<bool> Engine::callBehavior(const behaviors::ScriptCall& call, beha
     Context& ctx = running.context;
     sol::state& lua = running.lua;
 
-    // CallMemberDirect with ignoreCase: the exact name first, then any that matches but for case.
+    const runtime::LiveMap& live = *host.live;
+    const bool known = entity.trail ? entity.index < live.trails.size() : entity.index < live.markers.size();
+    if (!known) return std::nullopt;
+    const size_t pack = entity.trail ? live.trails[entity.index].pack : live.markers[entity.index].pack;
+
+    // CallMemberDirect with ignoreCase: the exact name first, through the globals' __index as
+    // Pathing's lookup is not raw, then any that matches but for case.
     auto found = running.behavior_functions.find(call.name);
     if (found == running.behavior_functions.end()) {
-        sol::object function = ctx.env[call.name];
+        const sol::protected_function_result looked_up = timedCall(ctx, pack, running.index, ctx.env, call.name);
+        if (!looked_up.valid()) {
+            ctx.console.push(Level::Error, packLabel(ctx, pack), call.name + ": " + errorText(looked_up));
+            return std::nullopt;
+        }
+        sol::object function = looked_up.get<sol::object>(0);
         if (function.get_type() != sol::type::function) {
             const std::string wanted = lowercase(call.name);
             for (const auto& [key, value] : ctx.env) {
@@ -317,11 +362,6 @@ std::optional<bool> Engine::callBehavior(const behaviors::ScriptCall& call, beha
         if (function.get_type() != sol::type::function) return std::nullopt;
         found = running.behavior_functions.emplace(call.name, sol::protected_function(function)).first;
     }
-
-    const runtime::LiveMap& live = *host.live;
-    const bool known = entity.trail ? entity.index < live.trails.size() : entity.index < live.markers.size();
-    if (!known) return std::nullopt;
-    const size_t pack = entity.trail ? live.trails[entity.index].pack : live.markers[entity.index].pack;
 
     std::vector<sol::object> arguments;
     arguments.push_back(entity.trail ? pushTrail(lua, entity.index) : pushMarker(lua, entity.index));

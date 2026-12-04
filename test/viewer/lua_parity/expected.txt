@@ -356,6 +356,21 @@ integer,integer
 !error LuaRuntimeException: Can not call nil value.
 == nil-index
 !error LuaRuntimeException: Object is nil.
+== number-index-member
+
+True
+== float-index-member
+
+== error-number-index-integer-key
+!error LuaRuntimeException: No index found for type 'Int32'.
+== error-number-index-string-key
+!error LuaRuntimeException: No index found for type 'Int32'.
+== boolean-index-member
+
+== error-boolean-index-integer-key
+!error LuaRuntimeException: No index found for type 'Boolean'.
+== error-number-method-call
+!error LuaRuntimeException: 'System.Int32:Guid' not found.
 == print-trailing-nil
 1 
 1 

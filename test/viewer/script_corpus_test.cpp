@@ -24,6 +24,13 @@ namespace {
 constexpr int kTicks = 3;
 constexpr double kTickSeconds = 1.0;
 
+// Then the clock jumped well past what the first interactions set going, a few ticks at once,
+// before each marker is walked into again: long enough for Hero's 30 s countdowns to end, as a
+// second trigger only finds what an ended one left. Simulated time, so a longer jump costs
+// nothing; a handler that steps once a tick sees only these few.
+constexpr int kLaterTicks = 3;
+constexpr double kLaterTickSeconds = 40.0;
+
 // The packs the census has to be empty for.
 bool censusMustBeEmpty(const std::string& file) {
     return file == "hero.blish.pack.zip" || file == "TehsTrails.taco";
@@ -132,7 +139,7 @@ TEST_CASE("every corpus script loads and ticks on every map of its pack without 
             // player walking the map would set off. Every once, tick and filter first, as the
             // first frame runs them all before anyone can walk anywhere; then each marker
             // focused, its key pressed, and let go.
-            for (const Pass pass : {Pass::Frame, Pass::Interaction}) {
+            const auto everyPathable = [&](Pass pass) {
                 // By index, and the size read again: a call may add markers.
                 for (size_t i = 0; i < live.markers.size(); ++i) {
                     if (const auto behaviors = live.markers[i].marker.behaviors; behaviors && behaviors->scripted) {
@@ -144,10 +151,18 @@ TEST_CASE("every corpus script loads and ticks on every map of its pack without 
                         callEvery(&engine, *behaviors, viewer::behaviors::Entity{true, i}, pass);
                     }
                 }
-            }
+            };
+            everyPathable(Pass::Frame);
+            everyPathable(Pass::Interaction);
             // Then ticks again: much of what a focus or trigger starts runs from the pack's tick
             // handlers — Teh's Trails' highlight pulse and heart follower — and nowhere else.
             for (int tick = kTicks + 1; tick <= 2 * kTicks; ++tick) engine.tick(tick * kTickSeconds, kTickSeconds);
+
+            // Later, every marker walked into again (kLaterTicks).
+            double seconds = 2 * kTicks * kTickSeconds;
+            for (int tick = 1; tick <= kLaterTicks; ++tick) engine.tick(seconds += kLaterTickSeconds, kLaterTickSeconds);
+            everyPathable(Pass::Interaction);
+            for (int tick = 1; tick <= kTicks; ++tick) engine.tick(seconds += kTickSeconds, kTickSeconds);
 
             for (const viewer::script::Message& message : engine.console.messages()) {
                 if (message.level != viewer::script::Level::Error || knownPackBug(file, message.text)) continue;
