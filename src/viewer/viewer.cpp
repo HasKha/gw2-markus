@@ -620,8 +620,8 @@ void Session::preRender() {
     const bool game_pressed = interact_pressed.exchange(false);
     const bool custom_pressed = custom_interact_pressed.exchange(false);
     if ((persisted.custom_interact_key ? custom_pressed : game_pressed) && !typing) behaviors::interact(&live_map, host, frame);
-    // UiStates clears the info on Escape.
-    if (escape_released.exchange(false)) screen.info.clear();
+    // UiStates clears the info on Escape. Taken even when off, so no press waits for it to be on.
+    if (escape_released.exchange(false) && persisted.info_close_on_escape) screen.info.clear();
     laps.lap(&stats.steps.interaction);
 
     visible.update(installed, states.categories);

@@ -37,6 +37,7 @@ constexpr Field<bool> kBools[] = {
     {"map_tooltips", &Settings::map_tooltips},
     {"log_slow_frames", &Settings::log_slow_frames},
     {"info_movable", &Settings::info_movable},
+    {"info_close_on_escape", &Settings::info_close_on_escape},
     {"scripts_clipboard", &Settings::scripts_clipboard},
     {"custom_interact_key", &Settings::custom_interact_key},
 };

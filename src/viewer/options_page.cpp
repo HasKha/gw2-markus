@@ -410,8 +410,8 @@ void Session::drawOptionsPage() {
     if (ui::style::section("popups", ICON_FA_MESSAGE, "Popup Messages")) {
         ui::style::beginSubsection(ICON_FA_MESSAGE, "Info Text");
         note(
-            "A box of text some markers show while you are near them, and pack scripts show too. It goes when you walk away, or "
-            "with its X or Escape.");
+            "A box of text some markers show while you are near them, and pack scripts show too. "
+            "It goes when you walk away, or with its X, or Escape if the option below is set.");
         // In settings::InfoDisplay's order.
         static constexpr const char* kInfoDisplays[] = {"Shown", "Shown without background", "Hidden"};
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * kFieldWidthEms);
@@ -441,6 +441,7 @@ void Session::drawOptionsPage() {
                 "Drag a message to move it, and the next ones show there too.\n"
                 "While on, clicks on a message go to it rather than to the game.");
         }
+        changed |= ImGui::Checkbox("Escape closes the popup", &persisted.info_close_on_escape);
         ui::style::endDisabled();
         ui::style::endSubsection();
 

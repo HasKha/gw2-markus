@@ -225,6 +225,7 @@ TEST_CASE("the info box starts near Pathing's, and how it looks and where it is 
     CHECK(defaults.info_background == std::array<float, 4>{0.06f, 0.06f, 0.07f, 0.9f});
     CHECK(defaults.info_text_pixels == 20.0f);
     CHECK(defaults.info_movable);
+    CHECK(defaults.info_close_on_escape);
 
     viewer::settings::Settings settings;
     settings.info_background = {1.0f, 0.5f, 0.25f, 0.0f};
@@ -233,6 +234,7 @@ TEST_CASE("the info box starts near Pathing's, and how it looks and where it is 
     settings.info_x = 640.0f;
     settings.info_y = 360.0f;
     settings.info_movable = false;
+    settings.info_close_on_escape = false;
     REQUIRE(viewer::settings::save(temp.path(), settings));
     const viewer::settings::Settings loaded = viewer::settings::load(temp.path());
     CHECK(loaded.info_background == settings.info_background);
@@ -241,6 +243,7 @@ TEST_CASE("the info box starts near Pathing's, and how it looks and where it is 
     CHECK(loaded.info_x == 640.0f);
     CHECK(loaded.info_y == 360.0f);
     CHECK_FALSE(loaded.info_movable);
+    CHECK_FALSE(loaded.info_close_on_escape);
 }
 
 TEST_CASE("the interact gear starts at Pathing's place on a 1080p screen, and where it is is kept", "[viewer][settings]") {

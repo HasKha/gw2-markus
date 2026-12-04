@@ -85,6 +85,9 @@ struct Settings {
     float info_x = 270.0f; // its top-left corner, in screen pixels
     float info_y = 180.0f;
     bool info_movable = true; // dragged by the mouse, which it then takes from the game
+    // Escape closes the box, as Pathing's UiStates does. Off, Escape is left to the game's own
+    // windows, which it closes as well: the box goes only by its X or by walking away.
+    bool info_close_on_escape = true;
     // Ours: the interact gear's top-left corner, in screen pixels. The default is where Pathing's
     // SmallInteract is on a 1920×1080 screen: AdvancedDefaults' InteractGearXOffset and YOffset,
     // 0.62 and 0.58 of it.
