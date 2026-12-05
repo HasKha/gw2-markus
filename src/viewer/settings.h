@@ -66,6 +66,7 @@ struct Settings {
     bool show_interact_prompt = true; // "Allow Markers to Show Interact Gear On-Screen"
     bool achievement_tooltips = true; // "Show Tooltips for Achievements": over a category in the menu
     bool menu_select_all = true; // ours, "Show "Select All"": main_menu::Context::select_all
+    bool menu_select_all_top = false; // ours, "At the top": main_menu::Context::select_all_top
     int clipboard_consent = 0; // behaviors::ClipboardConsent: Always, for markers' `copy`
     // Ours: whether scripts' User.SetClipboard copies. Pathing stops it only at a consent of
     // Never, which a file from before this setting reads as.

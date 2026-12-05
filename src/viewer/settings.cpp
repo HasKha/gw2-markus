@@ -27,6 +27,7 @@ constexpr Field<bool> kBools[] = {
     {"show_interact_prompt", &Settings::show_interact_prompt},
     {"achievement_tooltips", &Settings::achievement_tooltips},
     {"menu_select_all", &Settings::menu_select_all},
+    {"menu_select_all_top", &Settings::menu_select_all_top},
     {"menu_in_nexus", &Settings::menu_in_nexus},
     {"menu_icon", &Settings::menu_icon},
     {"world_pathables", &Settings::world_pathables},

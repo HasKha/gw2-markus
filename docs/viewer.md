@@ -277,7 +277,7 @@ a bind, Toggle Markers, turns it on and off. **Smart categories** (default on) h
 on the current map (`runtime::nodesOnMap`) behind an "N Categories Are Hidden" row. Clicking it shows them
 in that menu and every menu under it until that menu closes, as Pathing does (`main_menu::ShowAll`). Each
 menu of categories ends with **Select All**, a tri-state box over all of them, smart categories' hidden ones
-included.
+included; the Menu option "At the top" moves it to the head of each menu instead.
 
 It is shown in Nexus's right-click menu, the menu of our icon in Nexus's bar (the default), or both. Nexus opens an icon's context
 menu on right click and presses its keybind ("Open Markus Menu") on left click, so the left click opens a

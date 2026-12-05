@@ -315,7 +315,12 @@ void Session::drawOptionsPage() {
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Shows the achievement when you point at a category in the menu that is tied to one.");
         changed |= ImGui::Checkbox("Show \"Select All\"", &persisted.menu_select_all);
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Ends each menu of categories with a box that turns all of them on or off.");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Adds to each menu of categories a box that turns all of them on or off.");
+        ImGui::Indent();
+        ui::style::beginDisabled(!persisted.menu_select_all);
+        changed |= ImGui::Checkbox("At the top", &persisted.menu_select_all_top);
+        ui::style::endDisabled();
+        ImGui::Unindent();
         if (changed) saveSettings();
         ImGui::TreePop();
     }

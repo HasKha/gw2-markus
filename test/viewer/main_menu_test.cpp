@@ -1,4 +1,4 @@
-// Select All at the foot of each menu of categories: what it acts on, what its box shows, and
+// Select All at the foot or head of each menu of categories: what it acts on, what its box shows, and
 // what a click on it turns them to.
 
 #include <catch2/catch_test_macros.hpp>

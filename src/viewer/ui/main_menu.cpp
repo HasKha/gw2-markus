@@ -86,17 +86,19 @@ bool locked(const registry::Category& node, const Context& context) {
            context.account->achievementHidden(*node.achievement_id, node.achievement_bit);
 }
 
-// Select All, under a separator, a row as a category's is: its box or its name turns every one
+// Select All, a row as a category's is, set off from the categories by a separator: under it at
+// the foot, above it at the head (Context::select_all_top). Its box or its name turns every one
 // of `targets` on, or off when all of them are. Nothing when there is nothing to turn.
 bool drawSelectAll(const registry::CategoryTree& tree, const std::vector<size_t>& targets, const Context& context) {
     if (targets.empty()) return false;
-    ImGui::Separator();
+    if (!context.select_all_top) ImGui::Separator();
     ImGui::PushID("select_all");
     const style::TriState state = enabledOf(tree, targets, context);
     const bool box = style::triStateCheckbox("##on", state);
     ImGui::SameLine();
     const bool name = ImGui::Selectable("Select All", false, ImGuiSelectableFlags_DontClosePopups);
     ImGui::PopID();
+    if (context.select_all_top) ImGui::Separator();
     if (!box && !name) return false;
     selectAll(tree, targets, state != style::TriState::On, context);
     return true;
@@ -153,7 +155,7 @@ bool drawCategory(const registry::CategoryTree& tree, size_t index, bool everyth
 }
 
 // A menu's categories, Pathing's "N Categories Are Hidden" under them, which shows them, and
-// our Select All at the foot.
+// our Select All at the foot or the head.
 // `inherited` when a menu above it shows all of its own, which shows all of this one's too, as
 // Pathing hands its forceShowAll down to every submenu it makes.
 bool drawChildren(
@@ -168,6 +170,7 @@ bool drawChildren(
     std::vector<char> shown;
     const size_t skipped = chooseShown(tree, children, context, everything, &shown);
     bool changed = false;
+    if (context.select_all && context.select_all_top) changed |= drawSelectAll(tree, selectAllTargets(tree, children, context), context);
     for (size_t i = 0; i < children.size(); ++i) {
         if (shown[i]) changed |= drawCategory(tree, children[i], everything, context);
     }
@@ -182,7 +185,7 @@ bool drawChildren(
         ImGui::PopStyleColor();
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("Hidden because they have nothing on this map. Click to show them.");
     }
-    if (context.select_all) changed |= drawSelectAll(tree, selectAllTargets(tree, children, context), context);
+    if (context.select_all && !context.select_all_top) changed |= drawSelectAll(tree, selectAllTargets(tree, children, context), context);
     return changed;
 }
 

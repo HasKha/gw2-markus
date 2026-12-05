@@ -13,7 +13,7 @@
 #include "viewer/ui/style.h"
 
 // The addon's one menu, Blish HUD's: All Markers and Scripts as Pathing draws them, each menu of
-// categories with our Select All at its foot, then Manage Marker Packs, Options and Open Editor.
+// categories with our Select All at its foot or head, then Manage Marker Packs, Options and Open Editor.
 // The same items wherever it is shown — Nexus's own menu, and the menu of our icon in Nexus's
 // bar, left click or right.
 namespace viewer::ui::main_menu {
@@ -63,8 +63,10 @@ struct Context {
 
     // Ours: each menu of categories ends with Select All, under a separator, a box that shows
     // whether all, some or none of the menu's categories are on, those smart categories hide
-    // included, and turns them all on or off (selectAllTargets).
+    // included, and turns them all on or off (selectAllTargets). With `select_all_top` it starts
+    // the menu instead, above the separator.
     bool select_all = true;
+    bool select_all_top = false;
 
     // The separator above Manage Packs. Left out of Nexus's own menu, which already draws
     // one between each addon's items and the next.

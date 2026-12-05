@@ -334,6 +334,7 @@ void Session::drawItems(bool separator) {
     context.achievements = &achievement_details;
     context.achievement_tooltips = persisted.achievement_tooltips;
     context.select_all = persisted.menu_select_all;
+    context.select_all_top = persisted.menu_select_all_top;
     context.separator = separator;
     // Our font for its icons, pushed here since Nexus draws its menu and our icon's outside our render.
     ui::fonts::push();
