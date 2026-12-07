@@ -125,9 +125,12 @@ std::string normalizePath(std::string_view path) {
     while (end > begin && is_space(out[end - 1])) --end;
     out = out.substr(begin, end - begin);
 
-    size_t dots = 0;
-    while (dots < out.size() && out[dots] == '.') ++dots;
-    out.erase(0, dots);
+    // TmfLib 3's PackPath.Normalize strips the whole leading run of dots and slashes, so a
+    // texture written "/Data/x.png", "./Data/x.png" or "../x.png" is found at the pack's root.
+    // Pathing 1.x, on TmfLib 2, strips only the dots and so misses "/data/x.png".
+    size_t prefix = 0;
+    while (prefix < out.size() && (out[prefix] == '.' || out[prefix] == '/')) ++prefix;
+    out.erase(0, prefix);
 
     return out;
 }

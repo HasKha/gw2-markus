@@ -37,13 +37,16 @@ constexpr const char* kPackXml = R"(<OverlayData>
   </POIs>
 </OverlayData>)";
 
-// One installed pack, the live map of kMap, and an engine over them.
+// One installed pack, the live map of kMap, and an engine over them. `map_lua` is the pack's
+// script for kMap, written as Map15.lua so its case has to be ignored.
 struct Scripted {
-    explicit Scripted(const std::string& name, std::string_view pack_lua = {})
+    explicit Scripted(const std::string& name, std::string_view pack_lua = {}, std::string_view map_lua = {})
         : temp(name) {
         corpus::writeFile(temp / "pack" / "markers.xml", kPackXml);
         corpus::writeFile(temp / "pack" / "scripts" / "Counted.lua", "required = (required or 0) + 1\n");
+        corpus::writeFile(temp / "pack" / "map16.lua", "other_map = true\n");
         if (!pack_lua.empty()) corpus::writeFile(temp / "pack" / "pack.lua", pack_lua);
+        if (!map_lua.empty()) corpus::writeFile(temp / "pack" / "Map15.lua", map_lua);
 
         viewer::runtime::install(&installed, std::make_unique<viewer::registry::LoadedPack>(viewer::registry::loadPack(temp / "pack")));
         live = viewer::runtime::liveMap(installed, kMap);
@@ -290,6 +293,46 @@ TEST_CASE("pack.lua and what it requires come from the pack as it was read", "[v
     CHECK(s.eval("loaded") == "True");
     CHECK(s.eval("required") == "1");
     CHECK(s.errors() == 0);
+}
+
+TEST_CASE("a pack's map script runs after pack.lua, for the live map only", "[viewer][script]") {
+    // Pathing 2's PackInitiator: every pack.lua, then each pack's map<id>.lua.
+    Scripted s("script_map_lua", "order = 'pack'\n", "order = order .. ' map'\nmap_pack = Pack ~= nil\n");
+    s.engine->loadPacks();
+    CHECK(s.eval("order") == "pack map");
+    CHECK(s.eval("map_pack") == "True");
+    CHECK(s.eval("other_map") == "");
+    CHECK(s.errors() == 0);
+}
+
+TEST_CASE("a map script also runs for a pack without pack.lua", "[viewer][script]") {
+    Scripted s("script_map_lua_alone", {}, "ran = true\n");
+    s.engine->loadPacks();
+    CHECK(s.eval("ran") == "True");
+    CHECK(s.errors() == 0);
+}
+
+TEST_CASE("Pack:CancelMapScript from pack.lua skips the pack's map script, and says so", "[viewer][script]") {
+    Scripted s("script_map_lua_cancelled", "Pack:CancelMapScript()\n", "ran = true\n");
+    s.engine->loadPacks();
+    bool said = false;
+    for (const auto& message : s.engine->console.messages()) {
+        said |= message.level == Level::System && message.text == "pack/map15.lua skipped: cancelled with Pack:CancelMapScript().";
+    }
+    CHECK(said);
+    CHECK(s.eval("ran") == "");
+    CHECK(s.errors() == 0);
+}
+
+TEST_CASE("a map script is skipped when its pack's pack.lua fails", "[viewer][script]") {
+    Scripted s("script_map_lua_after_failure", "error_here()\n", "ran = true\n");
+    s.engine->loadPacks();
+    bool said = false;
+    for (const auto& message : s.engine->console.messages()) {
+        said |= message.level == Level::Warn && message.text == "pack/map15.lua skipped because pack.lua failed to load.";
+    }
+    CHECK(said);
+    CHECK(s.eval("ran") == "");
 }
 
 TEST_CASE("pack.lua runs with Pack, and its OnTick handlers every tick", "[viewer][script]") {

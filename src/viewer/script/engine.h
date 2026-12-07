@@ -26,8 +26,8 @@ class KeyValues;
 } // namespace viewer::store
 
 // Packs' Lua scripts, run the way Pathing's ScriptEngine runs them: one state for every pack,
-// thrown away and built again on every map, each pack's pack.lua run into it, and OnTick
-// handlers called every frame after. See docs/viewer.md#lua.
+// thrown away and built again on every map, each pack's pack.lua and map script run into it,
+// and OnTick handlers called every frame after. See docs/viewer.md#lua.
 //
 // sol2 stays behind this header: whoever runs scripts sees none of it.
 namespace viewer {
@@ -99,8 +99,10 @@ public:
     // every map (ScriptEngine.Reset). The console and the census are kept.
     void reset();
 
-    // Runs pack.lua of every installed pack, in install order, as PackInitiator does once a
-    // map's packs are in. A pack without one is skipped quietly.
+    // Runs pack.lua of every installed pack, in install order, then each pack's map<id>.lua for
+    // the live map, as PackInitiator does once a map's packs are in. A pack without either is
+    // skipped quietly; a map script is skipped, with a message, when Pack:CancelMapScript()
+    // was called from its pack's pack.lua, or when that pack.lua failed.
     void loadPacks();
 
     // Every OnTick handler, with a GameTime of `total_seconds` since the game started and

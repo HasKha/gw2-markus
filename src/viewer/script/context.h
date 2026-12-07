@@ -5,6 +5,7 @@
 #include <chrono>
 #include <map>
 #include <random>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -46,6 +47,9 @@ struct Context {
 
     // Pathing's Require cache: a chunk that loaded is never run again for the same pack.
     std::map<std::pair<size_t, std::string>, sol::object> required;
+
+    // Packs that called Pack:CancelMapScript(), whose map<id>.lua Engine::loadPacks skips.
+    std::set<size_t> cancelled_map_scripts;
 
     struct TickListener {
         sol::protected_function function;

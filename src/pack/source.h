@@ -9,9 +9,9 @@
 
 namespace pack {
 
-// Normalizes a resource path the way TmfLib's AsyncSafeZipArchive does:
+// Normalizes a resource path the way TmfLib 3's PackPath.Normalize does:
 //   backslashes to forward slashes, collapse doubled slashes, lowercase, trim
-//   surrounding whitespace, strip leading dots.
+//   surrounding whitespace, strip the leading run of dots and slashes.
 // Blish HUD resolves every icon/texture/traildata reference through this, so a pack can
 // spell the same file three different ways and still load. We have to match it or icons
 // that work in Blish will silently go missing here.

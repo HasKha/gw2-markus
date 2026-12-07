@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <format>
 #include <numeric>
 #include <unordered_map>
 #include <variant>
@@ -265,9 +266,35 @@ void Engine::reset() {
 }
 
 void Engine::loadPacks() {
-    for (size_t pack = 0; pack < host.installed->packs.size(); ++pack) {
-        // pack.lua is optional, and Pathing does not warn about one that is missing.
-        loadScript(state->lua, pack, "pack.lua", true);
+    sol::state& lua = state->lua;
+    Context& ctx = state->context;
+    const size_t pack_count = host.installed->packs.size();
+
+    // Every pack.lua first, so a map script can rely on anything any pack.lua set up. pack.lua
+    // is optional, and Pathing does not warn about one that is missing.
+    std::vector<char> pack_lua_failed(pack_count, 0);
+    for (size_t pack = 0; pack < pack_count; ++pack) {
+        const sol::object chunk = loadScript(lua, pack, "pack.lua", true);
+        pack_lua_failed[pack] = !chunk.valid() && packScript(ctx, pack, "pack.lua") != nullptr;
+    }
+
+    // Then each pack's script for this map, map<id>.lua at its root, unless its pack.lua
+    // cancelled it or failed: PackInitiator's second pass.
+    // A map without a script of its own is the usual case, and says nothing.
+    if (host.live && host.live->map_id != kMapUnknown) {
+        const std::string file = std::format("map{}.lua", host.live->map_id);
+        for (size_t pack = 0; pack < pack_count; ++pack) {
+            if (packScript(ctx, pack, file)) {
+                const std::string source = packLabel(ctx, pack) + "/" + file;
+                if (ctx.cancelled_map_scripts.contains(pack)) {
+                    ctx.console.push(Level::System, "system", source + " skipped: cancelled with Pack:CancelMapScript().");
+                } else if (pack_lua_failed[pack]) {
+                    ctx.console.push(Level::Warn, "system", source + " skipped because pack.lua failed to load.");
+                } else {
+                    loadScript(lua, pack, file, false);
+                }
+            }
+        }
     }
 }
 

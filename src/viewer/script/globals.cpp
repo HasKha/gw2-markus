@@ -467,6 +467,14 @@ const Member<PackContext> kPackMembers[] = {
     {.name = "CreateMarker",
      .call =
          [](sol::state_view lua, PackContext& self, sol::variadic_args args) { return createMarker(lua, self.pack, argument(args, 0)); }},
+    // Skips the pack's map<id>.lua on this map. Only pack.lua's call can matter: the map script
+    // runs after every pack.lua, and the next map starts a fresh state.
+    {.name = "CancelMapScript",
+     .call =
+         [](sol::state_view lua, PackContext& self, sol::variadic_args) {
+             context(lua).cancelled_map_scripts.insert(self.pack);
+             return sol::object(sol::lua_nil);
+         }},
 };
 
 } // namespace

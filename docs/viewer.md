@@ -176,6 +176,9 @@ Scripts are written against Pathing's NeoLua API, .NET objects exposed almost as
   **The host runs no Lua outside a protected call**, since an error there is sol's panic and the game's
   crash: anything a script can reach, a metatable on `_G` included, is called through `timedCall`. Inside
   one the heap stops at `Host::heap_limit`.
+- **What runs on a map is Pathing 2.0's**: every pack's `pack.lua`, then each pack's `map<id>.lua`
+  (`Engine::loadPacks`). Pathing 1.x, still what Blish HUD serves, runs only `pack.lua`, so a pack that needs
+  `map<id>.lua` or `Pack:CancelMapScript()` works here but not yet there.
 - **`Storage`** is one store across packs, keyed `namespace\name`, in `kv.json`, written at most every five
   seconds.
 - **The census**: a member a script reads that the table lacks is logged once and returns nil; so is a

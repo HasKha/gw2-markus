@@ -218,8 +218,19 @@ TEST_CASE("resource paths normalize the way TmfLib normalizes them", "[source]")
     CHECK(pack::normalizePath("Data\\Icons\\X.PNG") == "data/icons/x.png");
     CHECK(pack::normalizePath("Data//Icons//x.png") == "data/icons/x.png");
     CHECK(pack::normalizePath("  Data/x.png  ") == "data/x.png");
-    CHECK(pack::normalizePath("./Data/x.png") == "/data/x.png");
     CHECK(pack::normalizePath("") == "");
+}
+
+TEST_CASE("a resource path rooted with dots or slashes names the file at the pack's root", "[source][regression]") {
+    // TmfLib 3 strips the whole leading run; "/data/x.png" was left with its slash and found
+    // no entry.
+    CHECK(pack::normalizePath("./Data/x.png") == "data/x.png");
+    CHECK(pack::normalizePath("/Data/x.png") == "data/x.png");
+    CHECK(pack::normalizePath("\\Data\\x.png") == "data/x.png");
+    CHECK(pack::normalizePath("../x.png") == "x.png");
+    CHECK(pack::normalizePath("./.././/x.png") == "x.png");
+    // Only the leading run: a ".." further in is kept, as TmfLib keeps it.
+    CHECK(pack::normalizePath("data/../x.png") == "data/../x.png");
 }
 
 TEST_CASE("a marker inherits through the category chain", "[model]") {
