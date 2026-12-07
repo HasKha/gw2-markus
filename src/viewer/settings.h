@@ -122,6 +122,7 @@ struct Settings {
     bool map_fade_far_trails = true; // "Fade Trail Segments Which Are High Above or Below"
     bool map_tooltips = true;
     float map_trail_width = 2.0f; // Blish HUD's pixels, 0.5 to 4.5
+    int map_trail_animation_speed = 2; // Pathing 2.0's "Trail Animation Speed on Maps", 0 to 10; 0 is off
     // Ours: what the maps take for the DPI scale the game draws them at (DpiScaling). Custom is
     // `map_dpi_custom`, a factor.
     int map_dpi_scaling = 1; // Nexus

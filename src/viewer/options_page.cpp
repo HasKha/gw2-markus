@@ -478,6 +478,10 @@ void Session::drawOptionsPage() {
         ui::style::beginSubsection(ICON_FA_LAYER_GROUP, "Both Maps");
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * kFieldWidthEms);
         changed |= ImGui::SliderFloat("Trail width", &persisted.map_trail_width, 0.5f, 4.5f, "%.1f", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * kFieldWidthEms);
+        changed |=
+            ImGui::SliderInt("Trail animation speed", &persisted.map_trail_animation_speed, 0, 10, "%d", ImGuiSliderFlags_AlwaysClamp);
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("How fast highlights move along trails to show which way they go. 0 turns them off.");
         changed |= aboveBelowCheckbox(&persisted.map_above_below, aboveBelowImage(true), aboveBelowImage(false));
         changed |= ImGui::Checkbox("Fade trail segments high above or below", &persisted.map_fade_far_trails);
         changed |= ImGui::Checkbox("Show tooltips", &persisted.map_tooltips);

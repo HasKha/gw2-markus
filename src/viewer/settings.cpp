@@ -54,6 +54,7 @@ constexpr Field<int> kInts[] = {
     {"minimap_marker_visibility", &Settings::minimap_marker_visibility, 0, 2},
     {"minimap_trail_visibility", &Settings::minimap_trail_visibility, 0, 2},
     {"map_dpi_scaling", &Settings::map_dpi_scaling, 0, 3},
+    {"map_trail_animation_speed", &Settings::map_trail_animation_speed, 0, 10}, // Pathing's SetRange
 };
 
 // Pathing's SetRange for each.

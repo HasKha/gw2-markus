@@ -5,6 +5,10 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <glm/geometric.hpp>
+
+#include <algorithm>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <vector>
@@ -911,6 +915,29 @@ int linesDrawn(const ImDrawList& list) {
     return list.VtxBuffer.Size / 4;
 }
 
+// Trails alone, without the beads that run along them.
+map_scene::Options withoutBeads() {
+    map_scene::Options options;
+    options.trail_animation_speed = 0;
+    return options;
+}
+
+// The lines `list` holds in `colour`, by where they start and end along x.
+std::vector<std::pair<float, float>> linesIn(const ImDrawList& list, ImU32 colour) {
+    std::vector<std::pair<float, float>> found;
+    for (int i = 0; i + 3 < list.VtxBuffer.Size; i += 4) {
+        if (list.VtxBuffer[i].col != colour) continue;
+        float least = std::numeric_limits<float>::max();
+        float most = std::numeric_limits<float>::lowest();
+        for (int v = i; v < i + 4; ++v) {
+            least = std::min(least, list.VtxBuffer[v].pos.x);
+            most = std::max(most, list.VtxBuffer[v].pos.x);
+        }
+        found.emplace_back(least, most);
+    }
+    return found;
+}
+
 } // namespace
 
 TEST_CASE("map scene: stretches of a trail under a pixel long are joined into lines a pixel long") {
@@ -921,7 +948,7 @@ TEST_CASE("map scene: stretches of a trail under a pixel long are joined into li
     live.trails.push_back(trail(points));
 
     const MumbleState state = mumble();
-    const map_scene::MapScene scene = build(live, state);
+    const map_scene::MapScene scene = build(live, state, withoutBeads());
     const map::View view = *map::view(state, kDisplay, 1.0f);
     test::DrawListFixture fixture;
     map_scene::draw(&fixture.list(), scene, view, 0.0f);
@@ -951,7 +978,7 @@ TEST_CASE("map scene: a trail's segments are never joined, however near") {
     live.trails.push_back(two);
 
     const MumbleState state = mumble();
-    const map_scene::MapScene scene = build(live, state);
+    const map_scene::MapScene scene = build(live, state, withoutBeads());
     const map::View view = *map::view(state, kDisplay, 1.0f);
     test::DrawListFixture fixture;
     map_scene::draw(&fixture.list(), scene, view, 0.0f);
@@ -970,7 +997,7 @@ TEST_CASE("map scene: a trail's line is a whole number of pixels wide") {
     runtime::LiveMap live;
     live.trails.push_back(trail({{400.0f, 0.0f, 500.0f}, {450.0f, 0.0f, 500.0f}}));
     const MumbleState state = mumble();
-    const map_scene::MapScene scene = build(live, state);
+    const map_scene::MapScene scene = build(live, state, withoutBeads());
     const map::View view = *map::view(state, kDisplay, 1.0f);
     test::DrawListFixture fixture;
     map_scene::draw(&fixture.list(), scene, view, 0.0f);
@@ -983,6 +1010,302 @@ TEST_CASE("map scene: a trail's line is a whole number of pixels wide") {
         most = std::max(most, vertex.pos.y);
     }
     CHECK(most - least == Approx(2.0f));
+}
+
+TEST_CASE("map scene: beads are about 48 of Pathing's pixels apart, a power of two metres, 10 long") {
+    // The square's continent unit is a metre, drawn a screen pixel at MapScale 1: 1 / 0.897 of
+    // Pathing's pixels, so 48 of them are 43 m, between 32 and 64: 32, with every second bead
+    // log2(43 / 32) = 0.43 of the way to faded.
+    runtime::LiveMap live;
+    live.trails.push_back(trail({{400.0f, 0.0f, 500.0f}, {450.0f, 0.0f, 500.0f}}));
+    MumbleState state = mumble();
+    map_scene::MapScene scene = build(live, state);
+    REQUIRE(scene.trail_animation_speed == 2); // Pathing's default
+
+    std::optional<map_scene::Beads> beads = map_scene::beads(scene, *map::view(state, kDisplay, 1.0f));
+    REQUIRE(beads);
+    CHECK(beads->spacing == 32.0f);
+    CHECK(beads->length == Approx(8.97f));
+    CHECK(beads->fade == Approx(0.4282f).margin(1e-3));
+    CHECK(beads->phase == 0.0f);
+    CHECK(beads->coarse == 0);
+
+    // Moved on 40 m: bead 0 at 8 m, and the coarser level's beads 64 m apart from 40, the odd ones.
+    scene.bead_travel = 40.0;
+    beads = map_scene::beads(scene, *map::view(state, kDisplay, 1.0f));
+    CHECK(beads->phase == 8.0f);
+    CHECK(beads->coarse == 1);
+
+    // Zoomed out twice as far, twice as far apart in metres: the same on screen.
+    state.map_scale = 2.0;
+    CHECK(map_scene::beads(scene, *map::view(state, kDisplay, 1.0f))->spacing == 64.0f);
+
+    // 0 is off.
+    scene.trail_animation_speed = 0;
+    CHECK_FALSE(map_scene::beads(scene, *map::view(state, kDisplay, 1.0f)));
+}
+
+TEST_CASE("map scene: zooming out, every second bead fades into the trail, and those left are the next power's") {
+    // 48 of Pathing's pixels are 64 m at MapScale 64 / (48 × 0.897): a hair either side of it, the
+    // two levels meet.
+    runtime::LiveMap live;
+    live.trails.push_back(trail({{400.0f, 0.0f, 500.0f}, {450.0f, 0.0f, 500.0f}}));
+    MumbleState state = mumble();
+    map_scene::MapScene scene = build(live, state);
+    scene.bead_travel = 100.0;
+
+    state.map_scale = 1.4864;
+    const map_scene::Beads finer = *map_scene::beads(scene, *map::view(state, kDisplay, 1.0f));
+    state.map_scale = 1.4865;
+    const map_scene::Beads coarser = *map_scene::beads(scene, *map::view(state, kDisplay, 1.0f));
+
+    CHECK(finer.spacing == 32.0f);
+    CHECK(finer.fade > 0.999f);
+    CHECK(coarser.spacing == 64.0f);
+    CHECK(coarser.fade < 0.001f);
+    // The finer's unfaded beads, every second from the `coarse` one, are where the coarser's are.
+    CHECK(std::fmod(finer.phase + static_cast<float>(finer.coarse) * finer.spacing, 64.0f) == Approx(coarser.phase));
+    CHECK(finer.length == Approx(coarser.length).epsilon(1e-3));
+}
+
+TEST_CASE("map scene: beads move at the same speed on screen however far the map is zoomed") {
+    // Six of Pathing's pixels a second per step of the speed: 12 at 2, 10.76 screen pixels.
+    runtime::LiveMap live;
+    live.trails.push_back(trail({{400.0f, 0.0f, 500.0f}, {450.0f, 0.0f, 500.0f}}));
+    map_scene::MapScene scene = build(live);
+
+    map_scene::BeadKeeper keeper;
+    keeper.update(1.0, 10.0, &scene);
+    CHECK(scene.bead_travel == 0.0); // the first frame starts it
+    keeper.update(1.0, 11.0, &scene);
+    const double at_one = scene.bead_travel;
+    CHECK(at_one * 1.0 == Approx(12.0 * 0.897)); // a screen pixel a metre at MapScale 1
+    keeper.update(2.0, 12.0, &scene);
+    CHECK((scene.bead_travel - at_one) / 2.0 == Approx(12.0 * 0.897)); // half a pixel a metre at 2
+
+    const double at_two = scene.bead_travel;
+    scene.trail_animation_speed = 0;
+    keeper.update(2.0, 13.0, &scene);
+    CHECK(scene.bead_travel == at_two);
+}
+
+TEST_CASE("map scene: beads follow the zoom while the map zooms, and settle on a whole level once it is still", "[regression]") {
+    // The minimap rests at whatever scale the player left it: there, half-faded beads stayed on for good.
+    // At MapScale 1 the square's 48 pixels are 2^5.43 m; at 1.2, 2^5.69.
+    runtime::LiveMap live;
+    live.trails.push_back(trail({{400.0f, 0.0f, 500.0f}, {450.0f, 0.0f, 500.0f}}));
+    map_scene::MapScene scene = build(live);
+    MumbleState state = mumble();
+    const auto drawn = [&] { return *map_scene::beads(scene, *map::view(state, kDisplay, 1.0f)); };
+
+    // Still from the start: a whole level, nothing faded.
+    map_scene::BeadKeeper keeper;
+    keeper.update(1.0, 0.0, &scene);
+    REQUIRE(scene.bead_level);
+    CHECK(*scene.bead_level == 5.0);
+    CHECK(drawn().fade == 0.0f);
+
+    // Zooming out a frame at a time: the level keeps up with the map's.
+    double seconds = 1.0;
+    for (int frame = 1; frame <= 10; ++frame) {
+        seconds += 0.02;
+        state.map_scale = 1.0 + 0.02 * frame;
+        keeper.update(state.map_scale, seconds, &scene);
+    }
+    const double exact = std::log2(48.0 * 0.897 * 1.2);
+    CHECK(*scene.bead_level == Approx(exact).margin(1e-6));
+    CHECK(drawn().fade == Approx(exact - 5.0).margin(1e-4));
+
+    // Still again: eased, not jumped, to the nearer whole level, where every bead is whole or gone.
+    for (int frame = 1; frame <= 10; ++frame) {
+        seconds += 0.02;
+        keeper.update(state.map_scale, seconds, &scene);
+    }
+    CHECK(*scene.bead_level > exact);
+    CHECK(*scene.bead_level < 6.0);
+    for (int frame = 1; frame <= 50; ++frame) {
+        seconds += 0.02;
+        keeper.update(state.map_scale, seconds, &scene);
+    }
+    CHECK(*scene.bead_level == 6.0);
+    CHECK(drawn().spacing == 64.0f);
+    CHECK(drawn().fade == 0.0f);
+}
+
+TEST_CASE("map scene: a bead is the trail's colour pushed towards black on a light trail, towards white on a dark one") {
+    CHECK(map_scene::beadColour(IM_COL32(255, 255, 255, 255)) == IM_COL32(102, 102, 102, 255));
+    CHECK(map_scene::beadColour(IM_COL32(0, 0, 0, 255)) == IM_COL32(153, 153, 153, 255));
+    // Green is light, by Rec. 709's luma; red is dark.
+    CHECK(map_scene::beadColour(IM_COL32(0, 255, 0, 255)) == IM_COL32(0, 102, 0, 255));
+    CHECK(map_scene::beadColour(IM_COL32(255, 0, 0, 255)) == IM_COL32(255, 153, 153, 255));
+}
+
+namespace {
+
+// The quads a draw list holds, four vertices each, and their colour.
+struct Quad {
+    ImVec2 corners[4];
+    ImU32 colour = 0;
+};
+
+std::vector<Quad> quadsOf(const ImDrawList& list) {
+    std::vector<Quad> quads;
+    for (int i = 0; i + 3 < list.VtxBuffer.Size; i += 4) {
+        Quad quad;
+        for (int v = 0; v < 4; ++v) quad.corners[v] = list.VtxBuffer[i + v].pos;
+        quad.colour = list.VtxBuffer[i].col;
+        quads.push_back(quad);
+    }
+    return quads;
+}
+
+// Whether `point` is inside `quad`, a hair's tolerance on its edges: inside one of the triangles its
+// corners make, whatever order ImGui put them in.
+bool inside(const ImVec2& point, const Quad& quad) {
+    constexpr float kTolerance = 0.01f;
+    const auto cross = [](ImVec2 a, ImVec2 b, ImVec2 p) { return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x); };
+    const auto inTriangle = [&](ImVec2 a, ImVec2 b, ImVec2 c) {
+        const float area = std::abs(cross(a, b, c));
+        if (area < 1e-6f) return false;
+        const float sum = std::abs(cross(a, b, point)) + std::abs(cross(b, c, point)) + std::abs(cross(c, a, point));
+        return sum <= area + kTolerance * (glm::length(glm::vec2(b.x - a.x, b.y - a.y)) + glm::length(glm::vec2(c.x - b.x, c.y - b.y)) +
+                                           glm::length(glm::vec2(a.x - c.x, a.y - c.y)));
+    };
+    const ImVec2* c = quad.corners;
+    return inTriangle(c[0], c[1], c[2]) || inTriangle(c[0], c[1], c[3]) || inTriangle(c[0], c[2], c[3]) || inTriangle(c[1], c[2], c[3]);
+}
+
+// The map drawn with `scene`'s beads and without: what is drawn of each.
+struct WithAndWithout {
+    std::vector<Quad> with;
+    std::vector<Quad> without;
+};
+
+WithAndWithout drawBoth(map_scene::MapScene scene) {
+    const map::View view = *map::view(mumble(), kDisplay, 1.0f);
+    test::DrawListFixture with;
+    map_scene::draw(&with.list(), scene, view, 0.0f);
+    scene.trail_animation_speed = 0;
+    test::DrawListFixture without;
+    map_scene::draw(&without.list(), scene, view, 0.0f);
+    return {quadsOf(with.list()), quadsOf(without.list())};
+}
+
+// Whether every line drawn with beads lies inside a line drawn without them: the beads are the
+// trail's own lines, cut where they start and end.
+bool cutFromTheTrail(const WithAndWithout& drawn) {
+    for (const Quad& piece : drawn.with) {
+        for (const ImVec2& corner : piece.corners) {
+            const bool held =
+                std::any_of(drawn.without.begin(), drawn.without.end(), [&](const Quad& line) { return inside(corner, line); });
+            if (!held) return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+TEST_CASE("map scene: beads are the trail's own lines, recoloured where they fall, each part drawn once") {
+    // 100 m of trail, a pixel a metre, beads every 32 m from its start, each 8.97 m long; the odd ones,
+    // which the next level lacks, part faded; the last cut by the trail's end.
+    runtime::LiveMap live;
+    live.trails.push_back(trail({{420.0f, 0.0f, 500.0f}, {470.0f, 0.0f, 500.0f}, {520.0f, 0.0f, 500.0f}}));
+    live.trails.back().trail.sample_colour = IM_COL32(255, 255, 255, 255);
+    const MumbleState state = mumble();
+    const map_scene::MapScene scene = build(live, state);
+    const map::View view = *map::view(state, kDisplay, 1.0f);
+    test::DrawListFixture fixture;
+    map_scene::draw(&fixture.list(), scene, view, 0.0f);
+
+    const float start = map::project(view, map::continentPosition(squareKilometre(), {420.0f, 0.0f, 500.0f})).x + 0.5f;
+    const std::vector<std::pair<float, float>> beads = linesIn(fixture.list(), IM_COL32(102, 102, 102, 255));
+    REQUIRE(beads.size() == 2);
+    CHECK(beads[0].first == Approx(start).margin(0.05));
+    CHECK(beads[0].second == Approx(start + 8.97f).margin(0.05));
+    CHECK(beads[1].first == Approx(start + 64.0f).margin(0.05));
+    CHECK(beads[1].second == Approx(start + 72.97f).margin(0.05));
+
+    // Between them the trail, and the two faded beads, in a colour between: eight lines laid end to end,
+    // none over another.
+    CHECK(linesIn(fixture.list(), IM_COL32(255, 255, 255, 255)).size() == 4);
+    const std::vector<Quad> quads = quadsOf(fixture.list());
+    REQUIRE(quads.size() == 8);
+    std::vector<std::pair<float, float>> spans;
+    for (const Quad& quad : quads) {
+        float least = std::numeric_limits<float>::max();
+        float most = std::numeric_limits<float>::lowest();
+        for (const ImVec2& corner : quad.corners) {
+            least = std::min(least, corner.x);
+            most = std::max(most, corner.x);
+        }
+        spans.emplace_back(least, most);
+    }
+    std::sort(spans.begin(), spans.end());
+    float covered = 0.0f;
+    for (size_t i = 0; i < spans.size(); ++i) {
+        covered += spans[i].second - spans[i].first;
+        if (i > 0) CHECK(spans[i].first >= spans[i - 1].second - 0.01f);
+    }
+    CHECK(covered == Approx(100.0f).margin(0.05));
+}
+
+TEST_CASE("map scene: a bead follows the trail's own lines round a corner", "[regression]") {
+    // A corner turned in steps of 0.4 m, a pixel a metre, with a bead across it. Drawn over the trail in
+    // lines of its own, a bead joined its stretches at other points than the trail's and cut the corner.
+    std::vector<glm::vec3> points;
+    for (int i = 0; i <= 50; ++i) points.push_back({440.0f + 0.4f * static_cast<float>(i), 0.0f, 500.0f});
+    for (int i = 1; i <= 50; ++i) points.push_back({460.0f, 0.0f, 500.0f - 0.4f * static_cast<float>(i)});
+    runtime::LiveMap live;
+    live.trails.push_back(trail(points));
+    live.trails.back().trail.sample_colour = IM_COL32(255, 255, 255, 255);
+    map_scene::MapScene scene = build(live);
+    scene.bead_travel = 16.0; // bead 0 from 16 m to 24.97 m, the corner at 20
+
+    const WithAndWithout drawn = drawBoth(scene);
+    CHECK(std::any_of(drawn.with.begin(), drawn.with.end(), [](const Quad& quad) { return quad.colour == IM_COL32(102, 102, 102, 255); }));
+    CHECK(cutFromTheTrail(drawn));
+}
+
+TEST_CASE("map scene: over stretches under a pixel long, a bead is cut from the trail's joined lines") {
+    // A thousand points over 20 m, a pixel a metre: the trail is drawn in lines a pixel long, and the
+    // one bead, from 0 to 8.97 m, cuts one of them in two.
+    std::vector<glm::vec3> points;
+    for (int i = 0; i <= 1000; ++i) points.push_back({420.0f + 0.02f * static_cast<float>(i), 0.0f, 500.0f});
+    runtime::LiveMap live;
+    live.trails.push_back(trail(points));
+    live.trails.back().trail.sample_colour = IM_COL32(255, 255, 255, 255);
+
+    const WithAndWithout drawn = drawBoth(build(live));
+    CHECK(drawn.with.size() == drawn.without.size() + 1);
+    CHECK(cutFromTheTrail(drawn));
+}
+
+TEST_CASE("map scene: a bead goes on past a gap in the trail without being drawn across it") {
+    // A 4 m segment that ends standing still, its last stretch no length, then a gap, then the next:
+    // the first bead's 8.97 m are 4 on the first and 4.97 on the second.
+    runtime::LiveMap live;
+    runtime::LiveTrail two = trail({{420.0f, 0.0f, 500.0f}, {424.0f, 0.0f, 500.0f}, {424.0f, 0.0f, 500.0f}});
+    auto geometry = std::make_shared<pack::trl::Trail>(*two.trail.geometry);
+    geometry->segments.push_back(pack::trl::Segment{{{450.0f, 0.0f, 500.0f}, {470.0f, 0.0f, 500.0f}}});
+    two.trail.geometry = geometry;
+    two.trail.sample_colour = IM_COL32(255, 255, 255, 255);
+    live.trails.push_back(two);
+    const MumbleState state = mumble();
+    const map_scene::MapScene scene = build(live, state);
+    const map::View view = *map::view(state, kDisplay, 1.0f);
+    test::DrawListFixture fixture;
+    map_scene::draw(&fixture.list(), scene, view, 0.0f);
+
+    const auto x = [&](float metres) {
+        return map::project(view, map::continentPosition(squareKilometre(), {metres, 0.0f, 500.0f})).x + 0.5f;
+    };
+    const std::vector<std::pair<float, float>> drawn = linesIn(fixture.list(), IM_COL32(102, 102, 102, 255));
+    REQUIRE(drawn.size() == 2);
+    CHECK(drawn[0].first == Approx(x(420.0f)).margin(0.05));
+    CHECK(drawn[0].second == Approx(x(424.0f)).margin(0.05));
+    CHECK(drawn[1].first == Approx(x(450.0f)).margin(0.05));
+    CHECK(drawn[1].second == Approx(x(454.97f)).margin(0.05));
 }
 
 TEST_CASE("map menu: a right click on a marker opens its menu, and it stays open") {

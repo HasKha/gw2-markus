@@ -69,6 +69,8 @@ private:
     map_scene::CompassKeeper compass;
     map_scene::TrailCache trails;
     map_scene::TrailCache edited_trails;
+    map_scene::BeadKeeper minimap_beads;
+    map_scene::BeadKeeper full_map_beads;
     Recycled<map_scene::MapScene> minimap_scenes;
     Recycled<map_scene::MapScene> full_map_scenes;
 };

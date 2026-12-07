@@ -41,12 +41,14 @@ void Maps::build(const Frame& frame) {
         std::vector<map_scene::Layer> layers{map_scene::Layer{frame.live, frame.visible, frame.texture, &trails}};
         if (frame.edited) layers.push_back(map_scene::Layer{frame.edited, &kNoNodes, frame.edited_texture, &edited_trails, true});
         map_scene::build(layers, *details, on_compass, frame.options, minimap_opacity, frame.ui_scale, minimap.get());
+        minimap_beads.update(on_compass.map_scale, frame.seconds, minimap.get());
         minimap->keep_compass = kept.keep;
         minimap->above = frame.above;
         minimap->below = frame.below;
         if (mumble.is_map_open) {
             full_map = full_map_scenes.take();
             map_scene::build(layers, *details, mumble, frame.options, map_fade, frame.ui_scale, full_map.get());
+            full_map_beads.update(mumble.map_scale, frame.seconds, full_map.get());
             full_map->zoom = zoom.zoom;
             full_map->above = frame.above;
             full_map->below = frame.below;

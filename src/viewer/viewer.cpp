@@ -533,6 +533,7 @@ Maps::Frame Session::mapFrame(const TextureLookup& texture) {
     options.above_below = persisted.map_above_below;
     options.fade_far_trails = persisted.map_fade_far_trails;
     options.trail_width = persisted.map_trail_width;
+    options.trail_animation_speed = persisted.map_trail_animation_speed;
     options.show_hidden = show_hidden;
 
     frame.ui_scale = uiScale();

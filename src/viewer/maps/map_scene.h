@@ -5,6 +5,7 @@
 #include <glm/vec2.hpp>
 
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -47,6 +48,7 @@ struct Options {
     bool above_below = false;
     bool fade_far_trails = true;
     float trail_width = 2.0f; // Blish HUD's pixels
+    int trail_animation_speed = 2; // how fast beads run along trails; 0 draws none
     bool show_hidden = false; // what behaviors filter is drawn too
 };
 
@@ -68,6 +70,10 @@ struct Line {
     glm::dvec2 from{0.0};
     glm::dvec2 to{0.0};
     float height = 0.0f; // metres: the middle of the stretch, for the fade by height
+    // Metres along the trail on the ground, from its first point to `from` and to `to`, counted
+    // over every segment of it and not across the gaps between them: where the beads go.
+    float along_from = 0.0f;
+    float along_to = 0.0f;
 };
 
 // One trail's lines, and the continent box around them, to skip a trail off the map whole.
@@ -153,6 +159,10 @@ struct MapScene {
     float zoom = 1.0f;
     float trail_width = 2.0f;
     bool fade_far_trails = true;
+    int trail_animation_speed = 2;
+    double bead_travel = 0.0; // metres the beads have moved along every trail: BeadKeeper's
+    std::optional<double> bead_level; // the level they are drawn at, BeadKeeper's; the view's own when none
+    glm::dvec2 units_per_metre{0.0}; // continent units per metre on the ground, east and north
     std::vector<std::shared_ptr<const TrailLines>> trails; // each layer's
     std::vector<Path> paths; // the trails that show, drawn first, under every icon
     std::vector<Icon> icons; // farthest from the camera first, as FlatMap sorts them
@@ -279,6 +289,51 @@ void build(
 // with fade_far_trails half a percent less per metre between them, to no less than 0.15
 // (StandardTrail.MiniMap.DrawSegment).
 float lineOpacity(const MapScene& scene, const Line& line, float player_height);
+
+// The beads Pathing 2.0 runs along a trail on the map to show which way it goes
+// (StandardTrail.MiniMap.Glow), in metres along it (Line::along_from): bead k starts at
+// `phase + k * spacing` and is `length` long.
+//
+// Their spacing is a power of two metres, so that zooming never slides one along its trail, and
+// about 48 of Pathing's pixels. Between two powers the finer one is drawn, and every second bead,
+// the ones the coarser lacks, fades into the trail by `fade` as the map zooms out towards the
+// coarser: the beads left are the coarser's, so the change of level shows no jump. Bead k is one
+// of the coarser's when k's parity is `coarse`. The level is the scene's bead_level, which a map at
+// rest has eased to a whole one (BeadKeeper), or the view's own.
+//
+// Nothing when the scene's speed is 0, or `view` is too far out to say.
+struct Beads {
+    float phase = 0.0f;
+    float spacing = 1.0f;
+    float length = 0.0f;
+    float fade = 0.0f; // 0 to 1
+    long long coarse = 0; // 0 or 1
+};
+std::optional<Beads> beads(const MapScene& scene, const map::View& view);
+
+// The beads of one map from frame to frame:
+// - How far they have moved along every trail: at a steady speed on screen, Pathing's 6 of its pixels
+//   a second per step of the setting, whatever the zoom. A speed tied to the spacing would jump with it.
+// - Their level: the power of two metres they are spaced at, its fraction the fade (Beads). The map's
+//   own while it zooms, and once it is still, eased to the nearest whole one, so that no bead stays half
+//   faded on a map at rest. The minimap rests at whatever scale the player left it, seldom a whole level.
+class BeadKeeper
+{
+public:
+    // Sets `scene`'s bead_travel and bead_level at `seconds`, for it just built at MumbleLink's `map_scale`.
+    void update(double map_scale, double seconds, MapScene* scene);
+
+private:
+    std::optional<double> last; // seconds
+    double travel = 0.0;
+    std::optional<double> level;
+    std::optional<double> last_scale;
+    double zoomed_at = std::numeric_limits<double>::lowest(); // seconds
+};
+
+// A bead's colour on a trail of `trail` colour: towards black on a light trail, towards white on a
+// dark one, so it shows on either.
+ImU32 beadColour(ImU32 trail);
 
 // Where `icon` is drawn under `view`, as a box in screen pixels: Pathing's draw rectangle,
 // which is also what the mouse is over. False when its centre is off the map, which Pathing
