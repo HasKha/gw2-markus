@@ -3,13 +3,17 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <pugixml.hpp>
+
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "pack/attributes.h"
 #include "pack/model.h"
 #include "pack/source.h"
+#include "pack/xml_reader.h"
 
 TEST_CASE("attribute lookup is case-insensitive whatever spelling it is given", "[attributes]") {
     pack::AttributeCollection attributes;
@@ -332,6 +336,38 @@ TEST_CASE("deleting leaves a tombstone and restoring puts it back", "[model]") {
     // since the original died with its parent.
     REQUIRE_FALSE(model.categories[child].declarations.empty());
     CHECK(model.categories[child].declarations[0].node);
+}
+
+TEST_CASE("a category's name attribute is read in any case", "[model][regression]") {
+    // Shiny's Trails writes `Name=`, which Pathing reads like any other attribute. Read
+    // case-sensitively, every category was skipped and its markers left dangling.
+    pack::Pack model;
+    pack::XmlFile file;
+    file.path = file.original_path = "markers.xml";
+    file.document = std::make_unique<pugi::xml_document>();
+    REQUIRE(file.document->load_string(R"(<OverlayData>
+  <MarkerCategory Name="Shiny" DisplayName="Shiny's Trails">
+    <MarkerCategory NAME="mirror"/>
+  </MarkerCategory>
+  <POIs><POI type="shiny.mirror" xpos="0" ypos="0" zpos="0"/></POIs>
+</OverlayData>)"));
+    model.files.push_back(std::move(file));
+    pack::readDocuments(&model);
+
+    CHECK(model.warnings.empty());
+    REQUIRE(model.categories.size() == 2);
+    CHECK(model.categories[0].name == "Shiny"); // the author's spelling, for display
+    CHECK(model.categories[1].id == "shiny.mirror");
+    REQUIRE(model.pathables.size() == 1);
+    CHECK(model.pathables[0].category == 1);
+
+    // Undo finds a restored subtree's descendants again by the same name.
+    std::vector<size_t> changed;
+    model.removeCategorySubtree(0, &changed);
+    changed.clear();
+    model.restoreCategorySubtree(0, &changed);
+    REQUIRE_FALSE(model.categories[1].declarations.empty());
+    CHECK(model.categories[1].declarations[0].node);
 }
 
 TEST_CASE("a category name that cannot be an id segment is refused", "[model]") {

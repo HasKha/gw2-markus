@@ -70,6 +70,15 @@ std::string Category::displayName() const {
     return name;
 }
 
+const char* categoryNameOf(const pugi::xml_node& element) {
+    // The last spelling wins, as it does when AttributeCollection merges the same element.
+    const char* name = "";
+    for (pugi::xml_attribute attribute : element.attributes()) {
+        if (attributeKey(attribute.name()) == "name") name = attribute.value();
+    }
+    return name;
+}
+
 const char* toString(PathableType type) {
     switch (type) {
     case PathableType::Poi: return "POI";
@@ -248,7 +257,7 @@ void repointDeclarations(Pack& pack, size_t category, pugi::xml_node node, size_
         if (child.type() != pugi::node_element) continue;
         if (attributeKey(child.name()) != "markercategory") continue;
 
-        const std::string key = attributeKey(child.attribute("name").value());
+        const std::string key = attributeKey(categoryNameOf(child));
         if (key.empty()) continue;
 
         for (size_t index : pack.categories[category].children) {

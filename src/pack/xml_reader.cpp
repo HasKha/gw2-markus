@@ -57,7 +57,7 @@ struct Reader {
     // Finds or creates the category at `parent`/`name`, merging into any existing
     // declaration of the same id.
     size_t upsertCategory(const pugi::xml_node& node, size_t parent) {
-        const char* raw_name = node.attribute("name").value();
+        const char* raw_name = categoryNameOf(node);
         std::string key = categorySegment(raw_name);
 
         if (key.empty()) {

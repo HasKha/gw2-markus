@@ -88,6 +88,11 @@ struct Category {
     std::string displayName() const;
 };
 
+// A <MarkerCategory> element's `name`, whatever its case: packs write `Name=` too, and Pathing
+// reads it. Every lookup of the name on the element goes through here, never node.attribute(),
+// which matches case-sensitively. Empty when there is none.
+const char* categoryNameOf(const pugi::xml_node& element);
+
 enum class PathableType { Poi, Trail, Route };
 
 const char* toString(PathableType type);
