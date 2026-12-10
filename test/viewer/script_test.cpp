@@ -174,6 +174,13 @@ TEST_CASE("a script that takes too much memory is stopped, and the next one runs
 TEST_CASE("a finalizer never runs, as NeoLua has none, and the metatable keeps its __gc", "[viewer][script]") {
     // Lua runs __gc with hooks off, so the budget could not stop one, and runs the last of them
     // as the state closes on a map change, after the engine's context is gone.
+    //
+    // The garbage runs the collector through two full cycles, each proven by the weak key it
+    // clears: the first finds the table unreachable, and the second starts only once the first
+    // has called every finalizer it found. It is long strings, a few instructions each, because
+    // the budget is wall-clock time: small tables enough to be sure of a cycle take tens of
+    // milliseconds, past the test's 50 ms budget when ctest -j8 leaves the process waiting for a
+    // core, and the script was stopped.
     Scripted s("script_no_finalizer");
     CHECK(s.run(R"(
 setmetatable({}, {__gc = function() finalized = true end})
@@ -181,7 +188,11 @@ local meta = {__gc = function() end}
 local t = {}
 same = setmetatable(t, meta) == t
 kept = getmetatable(t) == meta and rawget(meta, "__gc") ~= nil
-for i = 1, 200000 do local garbage = {} end
+for cycle = 1, 2 do
+  local probe = setmetatable({}, {__mode = "k"})
+  probe[{}] = true
+  repeat local garbage = string.rep("x", 1 << 16) until next(probe) == nil
+end
 )"));
     CHECK(s.eval("finalized") == "");
     CHECK(s.eval("same") == "True");
