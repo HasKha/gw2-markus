@@ -239,6 +239,8 @@ Pathing's FlatMap and `RenderToMiniMap`, in `map.*` and `map_scene.*`.
   still settles on a whole power (`BeadKeeper`), so the minimap never rests on half-faded beads. They cost the
   full map about a fifth more drawing. After changing how they are drawn, run `[.bench]` alternately against a
   build without them: one run differs from the next by as much as they cost.
+  A trail with `animSpeed="0"` gets none: a pack marks a trail with no direction that way, as it stops its
+  texture scrolling in the world. Pathing draws beads on every trail.
 - **Clipped by hand**: a GoodRender draw list ignores clip rectangles.
 - **The full map zooms as the game's does** while it opens and closes (`FullMapZoom`): MumbleLink only
   describes where it lands. A GoodRender that hands `Moment::map` gives the game's own zoom and fade for the

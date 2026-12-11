@@ -1250,6 +1250,29 @@ TEST_CASE("map scene: beads are the trail's own lines, recoloured where they fal
     CHECK(covered == Approx(100.0f).margin(0.05));
 }
 
+TEST_CASE("map scene: a trail with animSpeed 0 has no direction, and no beads run along it") {
+    // The trail of the test above, and a second beside it that keeps its beads.
+    runtime::LiveMap live;
+    live.trails.push_back(trail({{420.0f, 0.0f, 500.0f}, {470.0f, 0.0f, 500.0f}, {520.0f, 0.0f, 500.0f}}));
+    live.trails.back().trail.sample_colour = IM_COL32(255, 255, 255, 255);
+    live.trails.back().trail.anim_speed = 0.0f;
+    live.trails.push_back(trail({{420.0f, 0.0f, 600.0f}, {520.0f, 0.0f, 600.0f}}));
+    live.trails.back().trail.sample_colour = IM_COL32(0, 0, 0, 255);
+    live.trails.back().trail.anim_speed = -1.0f; // running backwards still has a direction
+    const map_scene::MapScene scene = build(live, mumble());
+    REQUIRE(scene.paths.size() == 2);
+    CHECK_FALSE(scene.paths[0].beads);
+    CHECK(scene.paths[1].beads);
+
+    const map::View view = *map::view(mumble(), kDisplay, 1.0f);
+    test::DrawListFixture fixture;
+    map_scene::draw(&fixture.list(), scene, view, 0.0f);
+    CHECK(linesIn(fixture.list(), IM_COL32(102, 102, 102, 255)).empty()); // the white trail's beads
+    CHECK_FALSE(linesIn(fixture.list(), IM_COL32(153, 153, 153, 255)).empty()); // the black trail's
+    // The white trail drawn as it is with beads off: its two lines, in its own colour.
+    CHECK(linesIn(fixture.list(), IM_COL32(255, 255, 255, 255)).size() == 2);
+}
+
 TEST_CASE("map scene: a bead follows the trail's own lines round a corner", "[regression]") {
     // A corner turned in steps of 0.4 m, a pixel a metre, with a bead across it. Drawn over the trail in
     // lines of its own, a bead joined its stretches at other points than the trail's and cut the corner.

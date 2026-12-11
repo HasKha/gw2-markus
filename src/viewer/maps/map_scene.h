@@ -85,6 +85,8 @@ struct Path {
     glm::dvec2 min{0.0};
     glm::dvec2 max{0.0};
     ImU32 colour = IM_COL32_WHITE; // the trail's sample colour, before any opacity
+    // Whether beads run along it: not for a trail with animSpeed="0", which a pack gives a trail with no direction.
+    bool beads = true;
 };
 
 // Every trail of a live map, on the continent: one Path per LiveMap::trails, in that order. Only

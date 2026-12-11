@@ -401,6 +401,7 @@ void build(
             Path path = lines->paths[i];
             path.layer = layer;
             path.colour = trail.sample_colour; // what Pathing draws a trail with on the map: never its alpha
+            path.beads = trail.anim_speed != 0.0f;
             out->paths.push_back(path);
         }
 
@@ -541,7 +542,7 @@ void draw(ImDrawList* list, const MapScene& scene, const map::View& view, float 
     constexpr float kLeastPixels = 1.0f;
 
     const float width = lineWidth(scene, view);
-    const std::optional<Beads> bead = beads(scene, view);
+    const std::optional<Beads> scene_beads = beads(scene, view);
     // Draws `from` to `to` in `colour`, the part inside the bounds.
     const auto drawLine = [&](glm::vec2 from, glm::vec2 to, ImU32 colour) {
         if (clipSegment(&from, &to, view.min, view.max)) list->AddLine(ImVec2(from.x, from.y), ImVec2(to.x, to.y), colour, width);
@@ -559,6 +560,7 @@ void draw(ImDrawList* list, const MapScene& scene, const map::View& view, float 
         // points, and its edge pixels let the trail's colour through. Over the corpus's busiest maps, zoomed all the way
         // out, they add a tenth to a third to the full map's drawing ([.bench], December 2026, alternated with runs
         // without them: one run to the next differs by as much).
+        const Beads* bead = scene_beads && path.beads ? &*scene_beads : nullptr;
         const ImU32 bead_colour = beadColour(path.colour);
         const ImU32 faded_colour = bead ? mixColour(bead_colour, path.colour, bead->fade) : bead_colour;
         const auto beginning = [&](long long k) { return bead->phase + static_cast<float>(k) * bead->spacing; };
