@@ -26,9 +26,9 @@ struct ClippedQuad {
     // every cell of a subdivision re-clips against them.
     float corner_depth[4] = {};
 
-    int count = 0; // corners that survived the clip: 0 when none of the quad is in front, else 3..5
-    glm::vec2 screen[5];
-    float depth[5] = {}; // the clip w each surviving corner was divided by
+    int count = 0; // corners that survived the clip: 0 when none of the quad is in front, else 3..kMaxClippedCorners
+    glm::vec2 screen[kMaxClippedCorners];
+    float depth[kMaxClippedCorners] = {}; // the clip w each surviving corner was divided by
 };
 
 // Clips `world` against the near plane and projects what survives. Nothing when no part of
@@ -36,7 +36,7 @@ struct ClippedQuad {
 [[nodiscard]] std::optional<ClippedQuad> clipAndProject(const Camera& camera, const glm::vec3 world[4]);
 
 // The visible corners in ImGui's type, for outlines, fills and hit tests. Returns the count.
-int screenCorners(const ClippedQuad& quad, ImVec2 out[5]);
+int screenCorners(const ClippedQuad& quad, ImVec2 out[kMaxClippedCorners]);
 
 // Draws the visible part of a textured quad, subdividing as far as the perspective across it
 // needs and clipping each cell that straddles the near plane. `uv` is per corner of the whole

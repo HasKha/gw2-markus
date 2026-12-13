@@ -48,11 +48,17 @@ inline float bilinearValue(const float corner[4], glm::vec2 at) {
     return corner[0] * weight[0] + corner[1] * weight[1] + corner[2] * weight[2] + corner[3] * weight[3];
 }
 
+// The most corners clipping a quad region against one plane leaves. Depth is bilinear over (u,v),
+// not linear: a quad twisted out of its plane, as a trail step at a sharp turn is, can have
+// opposite corners on opposite sides, and the plane then crosses all four edges and keeps two
+// corners.
+constexpr int kMaxClippedCorners = 6;
+
 // Clips the region `low`..`high` of a quad's (u,v) space to the part in front of the near plane,
 // given the corners' depths relative to it. Writes the surviving corners in order and returns how
-// many: 0, 3, 4 or 5. Exact because depth is linear along an axis-aligned edge, and only those are
-// cut.
-int clipQuadRegion(const float corner_depth[4], glm::vec2 low, glm::vec2 high, glm::vec2 out_corners[5]);
+// many: 0 or 3..kMaxClippedCorners. Exact because depth is linear along an axis-aligned edge, and
+// only those are cut.
+int clipQuadRegion(const float corner_depth[4], glm::vec2 low, glm::vec2 high, glm::vec2 out_corners[kMaxClippedCorners]);
 
 // Where a Camera came from.
 enum class CameraSource { None, MumbleLink, Rtapi, GoodRender };

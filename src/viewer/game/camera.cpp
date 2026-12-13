@@ -253,7 +253,7 @@ bool visibleRegion(const Camera& camera, const glm::vec3 world[4], glm::vec2* lo
     glm::vec2 box_low(0.0f);
     glm::vec2 box_high(1.0f);
     for (const float* plane : planes) {
-        glm::vec2 corners[5];
+        glm::vec2 corners[kMaxClippedCorners];
         const int count = clipQuadRegion(plane, box_low, box_high, corners);
         if (count < 3) return false;
         box_low = corners[0];
@@ -268,7 +268,7 @@ bool visibleRegion(const Camera& camera, const glm::vec3 world[4], glm::vec2* lo
     return true;
 }
 
-int clipQuadRegion(const float corner_depth[4], glm::vec2 low, glm::vec2 high, glm::vec2 out_corners[5]) {
+int clipQuadRegion(const float corner_depth[4], glm::vec2 low, glm::vec2 high, glm::vec2 out_corners[kMaxClippedCorners]) {
     const glm::vec2 region[4] = {low, glm::vec2(high.x, low.y), high, glm::vec2(low.x, high.y)};
 
     float depth[4];

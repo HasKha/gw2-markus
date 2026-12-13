@@ -147,6 +147,24 @@ TEST_CASE("a quad straddling the near plane draws only what is in front", "[over
     for (int i = 0; i < fixture.list().VtxBuffer.Size; ++i) CHECK(fixture.list().VtxBuffer[i].pos.y >= test_camera::kHeight * 0.5f);
 }
 
+TEST_CASE("a twisted quad straddling the near plane clips to six corners", "[overlay][regression]") {
+    // A trail step turning sharply on a short segment twists out of its plane, so its depth
+    // over (u,v) is a saddle: here opposite corners are in front and the other two behind. One
+    // plane then crosses all four edges, two corners kept and four crossings, and every buffer
+    // sized for a pentagon overran: a /GS stack-cookie crash in game, without GoodRender.
+    DrawListFixture fixture;
+    const viewer::Camera camera = test_camera::axisCamera();
+    const glm::vec3 world[4] = {{-1.0f, -1.0f, 4.0f}, {1.0f, -1.0f, -4.0f}, {1.0f, 1.0f, 4.0f}, {-1.0f, 1.0f, -4.0f}};
+
+    const std::optional<viewer::overlay::ClippedQuad> quad = viewer::overlay::clipAndProject(camera, world);
+    REQUIRE(quad);
+    CHECK(quad->count == 6);
+
+    viewer::overlay::drawTexturedQuad(&fixture.list(), camera, fakeTexture(), *quad, kUv, IM_COL32_WHITE);
+    CHECK(fixture.list().VtxBuffer.Size > 0);
+    checkBufferConsistent(fixture.list());
+}
+
 TEST_CASE("a quad wholly behind the camera is not drawn", "[overlay]") {
     const viewer::Camera camera = test_camera::axisCamera();
     const glm::vec3 world[4] = {{-1.0f, -1.0f, -5.0f}, {1.0f, -1.0f, -5.0f}, {1.0f, 1.0f, -5.0f}, {-1.0f, 1.0f, -5.0f}};

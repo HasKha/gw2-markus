@@ -260,7 +260,7 @@ TEST_CASE("a long strip toward the camera is cut finer where it is nearer", "[ca
 }
 
 TEST_CASE("clipping a quad's parameter space against the near plane", "[camera]") {
-    glm::vec2 clipped[5];
+    glm::vec2 clipped[viewer::kMaxClippedCorners];
     const glm::vec2 low(0.0f);
     const glm::vec2 high(1.0f);
 
@@ -290,6 +290,12 @@ TEST_CASE("clipping a quad's parameter space against the near plane", "[camera]"
         for (int i = 0; i < 3; ++i) CHECK(viewer::bilinearValue(depth, clipped[i]) >= -0.0001f);
     }
 
+    SECTION("opposite corners behind, a twisted quad's saddle, leave six") {
+        const float depth[4] = {1.0f, -1.0f, 2.0f, -2.0f};
+        REQUIRE(viewer::clipQuadRegion(depth, low, high, clipped) == viewer::kMaxClippedCorners);
+        for (int i = 0; i < viewer::kMaxClippedCorners; ++i) CHECK(viewer::bilinearValue(depth, clipped[i]) >= -0.0001f);
+    }
+
     SECTION("a subdivision cell is clipped against the same corner depths") {
         // The renderer grids the whole quad and re-clips each cell, so the region asked
         // about is a sub-rectangle rather than the unit square.
@@ -315,7 +321,7 @@ TEST_CASE("a quad the camera stands inside keeps the part still in front", "[cam
     CHECK(depth[1] < 0.0f);
     CHECK(depth[2] > 0.0f);
 
-    glm::vec2 clipped[5];
+    glm::vec2 clipped[viewer::kMaxClippedCorners];
     const int count = viewer::clipQuadRegion(depth, glm::vec2(0.0f), glm::vec2(1.0f), clipped);
     REQUIRE(count == 4);
 
@@ -345,7 +351,7 @@ TEST_CASE("a large billboard centred behind the camera is still partly visible",
     float depth[4];
     camera.quadNearDepths(world, depth);
 
-    glm::vec2 clipped[5];
+    glm::vec2 clipped[viewer::kMaxClippedCorners];
     CHECK(viewer::clipQuadRegion(depth, glm::vec2(0.0f), glm::vec2(1.0f), clipped) >= 3);
 }
 

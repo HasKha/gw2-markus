@@ -139,7 +139,7 @@ void draw(editor::State& state, const viewer::Camera& camera, const viewer::Scen
         const std::optional<viewer::overlay::ClippedQuad> clipped = viewer::overlay::clipAndProject(camera, world);
         if (!clipped) continue;
         const viewer::overlay::ClippedQuad& visible = *clipped;
-        ImVec2 corners[5];
+        ImVec2 corners[viewer::kMaxClippedCorners];
         viewer::overlay::screenCorners(visible, corners);
 
         if (!item.texture) drawMissingImage(list, item, visible, corners);

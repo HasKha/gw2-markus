@@ -46,7 +46,7 @@ std::optional<ClippedQuad> clipAndProject(const Camera& camera, const glm::vec3 
     for (int i = 0; i < 4; ++i) out.world[i] = world[i];
     camera.quadNearDepths(world, out.corner_depth);
 
-    glm::vec2 parameter[5]; // where each surviving corner sits in the quad's own (u,v)
+    glm::vec2 parameter[kMaxClippedCorners]; // where each surviving corner sits in the quad's own (u,v)
     out.count = clipQuadRegion(out.corner_depth, glm::vec2(0.0f), glm::vec2(1.0f), parameter);
     if (out.count < 3) return std::nullopt;
 
@@ -57,7 +57,7 @@ std::optional<ClippedQuad> clipAndProject(const Camera& camera, const glm::vec3 
     return out;
 }
 
-int screenCorners(const ClippedQuad& quad, ImVec2 out[5]) {
+int screenCorners(const ClippedQuad& quad, ImVec2 out[kMaxClippedCorners]) {
     for (int i = 0; i < quad.count; ++i) out[i] = ImVec2(quad.screen[i].x, quad.screen[i].y);
     return quad.count;
 }
@@ -98,7 +98,7 @@ void drawTexturedQuad(
     const QuadGrid cuts = perspectiveGrid(camera, quad.world, low, high, kQuadPixelTolerance);
 
     if (whole && cuts.columns == 1 && cuts.rows == 1) {
-        ImVec2 corners[5];
+        ImVec2 corners[kMaxClippedCorners];
         screenCorners(quad, corners);
         list->AddImageQuad(texture, corners[0], corners[1], corners[2], corners[3], uv[0], uv[1], uv[2], uv[3], colour);
         return;
@@ -118,12 +118,13 @@ void drawTexturedQuad(
     }
 
     // One draw command for the whole grid: AddImageQuad per cell would push and pop the
-    // texture id each time, and that is a command each. A clipped cell can come out a
-    // pentagon, so a quad the plane cuts reserves the worst case and hands the rest back;
-    // one it does not is exact, which is the common case by a long way.
+    // texture id each time, and that is a command each. A clipped cell can come out with up
+    // to kMaxClippedCorners corners, fanned into that many less two triangles, so a quad the
+    // plane cuts reserves the worst case and hands the rest back; one it does not is exact,
+    // which is the common case by a long way.
     const int cells = cuts.columns * cuts.rows;
-    const int reserved_vertices = cells * (whole ? 4 : 5);
-    const int reserved_indices = cells * (whole ? 6 : 9);
+    const int reserved_vertices = cells * (whole ? 4 : kMaxClippedCorners);
+    const int reserved_indices = cells * (whole ? 6 : (kMaxClippedCorners - 2) * 3);
     int used_vertices = 0;
     int used_indices = 0;
 
@@ -153,7 +154,7 @@ void drawTexturedQuad(
                 continue;
             }
 
-            glm::vec2 clipped[5];
+            glm::vec2 clipped[kMaxClippedCorners];
             const glm::vec2 cell_low(cuts.u[column], cuts.v[row]);
             const glm::vec2 cell_high(cuts.u[column + 1], cuts.v[row + 1]);
             const int clipped_count = clipQuadRegion(corner_depth, cell_low, cell_high, clipped);
