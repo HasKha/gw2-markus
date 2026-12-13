@@ -66,6 +66,10 @@ constexpr PackBug kPackBugs[] = {
     // categories (tt.hot.cm.rm.1 and .2 of map 1045) that declare no bounce, so
     // GetBehavior("BounceModifier") is nil there in Pathing as well.
     {"TehsTrails.taco", "bounce.lua:56: attempt to index a nil value (local 'bounce')"},
+    // pack.lua calls HMP_GetPathingVersion on the Fractal Daily maps, but the pack's
+    // scripts/utility/versioncheck.lua defines only HMP_CheckPathingVersion, which line 39 calls.
+    // No HMP_ global exists in any of Pathing's branches, so pack.lua stops there in Pathing too.
+    {"hero.blish.pack.zip", "pack.lua:45: attempt to call a nil value (global 'HMP_GetPathingVersion')"},
 };
 
 bool knownPackBug(const std::string& pack, const std::string& error) {
@@ -164,8 +168,14 @@ TEST_CASE("every corpus script loads and ticks on every map of its pack without 
             everyPathable(Pass::Interaction);
             for (int tick = 1; tick <= kTicks; ++tick) engine.tick(seconds += kTickSeconds, kTickSeconds);
 
+            // A file a known bug stops is reported as failing to load on the next line: the same bug.
+            bool after_known = false;
             for (const viewer::script::Message& message : engine.console.messages()) {
-                if (message.level != viewer::script::Level::Error || knownPackBug(file, message.text)) continue;
+                if (message.level != viewer::script::Level::Error) continue;
+                const bool known = knownPackBug(file, message.text);
+                const bool known_load_failure = after_known && message.text.starts_with("Failed to load ");
+                after_known = known;
+                if (known || known_load_failure) continue;
                 errors.push_back("map " + std::to_string(map) + ": " + message.text);
             }
         }
