@@ -212,6 +212,7 @@ BakedPathables bake(const pack::Pack& pack) {
             trail.in_game_visibility = values.flag("ingamevisibility");
             trail.map_visibility = values.flag("mapvisibility");
             trail.minimap_visibility = values.flag("minimapvisibility");
+            trail.map_show_direction = values.flag("mapshowdirection");
             trail.occlusion = occlusionOf(values);
             trail.cull = cullOf(values);
             trail.behaviors = behaviors::bakeBehaviors(values, false);

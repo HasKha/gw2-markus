@@ -156,7 +156,7 @@ TEST_CASE("a category can be given anything its descendants inherit", "[attribut
         CHECK_FALSE(settable(key, pack::kAppliesTrail));
     }
     // And trail-only.
-    for (std::string_view key : {"texture", "iswall", "animspeed", "trailscale", "traildata"}) {
+    for (std::string_view key : {"texture", "iswall", "animspeed", "trailscale", "traildata", "mapshowdirection"}) {
         INFO("attribute " << key);
         CHECK_FALSE(settable(key, pack::kAppliesPoi));
     }

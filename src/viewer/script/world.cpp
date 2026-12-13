@@ -456,6 +456,7 @@ const Member<Trail> kTrailMembers[] = {
     field<Trail, bakedTrail, &BakedTrail::in_game_visibility>("InGameVisibility"),
     field<Trail, bakedTrail, &BakedTrail::map_visibility>("MapVisibility"),
     field<Trail, bakedTrail, &BakedTrail::minimap_visibility>("MiniMapVisibility"),
+    field<Trail, bakedTrail, &BakedTrail::map_show_direction>("MapShowDirection"),
     {.name = "Tint",
      .get = [](sol::state_view lua, Trail& self) { return pushColor(lua, bakedTrail(lua, self).tint); },
      .set = [](sol::state_view lua, Trail& self, const sol::object& value) { bakedTrail(lua, self).tint = toColor(lua, value, "Tint"); }},

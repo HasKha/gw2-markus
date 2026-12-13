@@ -53,6 +53,7 @@ inline constexpr std::string_view kBakedKeys[] = {
     "trailscale",
     "animspeed",
     "iswall",
+    "mapshowdirection",
     "texture",
     "traildata",
     // Behaviors

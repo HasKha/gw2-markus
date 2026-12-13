@@ -134,6 +134,7 @@ struct BakedTrail {
     bool in_game_visibility = true;
     bool map_visibility = true;
     bool minimap_visibility = true;
+    bool map_show_direction = true; // whether beads run along it on the maps
     std::optional<Occlusion> occlusion; // as BakedMarker's
     Cull cull = Cull::None;
 

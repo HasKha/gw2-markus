@@ -66,7 +66,7 @@ Traced to the Pathing file that reads each.
 |---|---|
 | **Category only** | `name`, `DisplayName`, `IsSeparator`, `IsHidden`, `DefaultToggle` |
 | **Marker only** | `xpos`/`ypos`/`zpos`, `iconFile`, `iconSize`, `heightOffset`, `minSize`, `maxSize`, `mapDisplaySize`, `scaleOnMapWithZoom`, `occlude`, `rotate`(+`-x`/`-y`/`-z`), `title`, `title-color`, `text`, `tip-name`, `triggerRange`, `autoTrigger`, `resetLength`, `behavior`, `invertBehavior`, `resetGuid`, `toggle`, `toggleCategory`, `show`, `hide`, `info`, `infoRange`, `bounce`(+`-height`/`-delay`/`-duration`) |
-| **Trail only** | `trailData`, `texture`, `animSpeed`, `trailScale`, `isWall` |
+| **Trail only** | `trailData`, `texture`, `animSpeed`, `trailScale`, `isWall`, `mapShowDirection` |
 | **Both pathables** | `type`, `MapID`, `GUID`, `alpha`, `color`/`tint`, `cull`, `canFade`, `fadeNear`, `fadeFar`, `inGameVisibility`, `mapVisibility`, `miniMapVisibility`, and every filter: `festival`, `mapType`, `mount`, `profession`, `race`, `specialization`, `raid`, `schedule`(+`-duration`), `script-*` |
 | **Category *and* marker** | `achievementId`, `achievementBit`, `tip-description`, `copy`, `copy-message` |
 
@@ -152,6 +152,7 @@ From `Pathing/State/UserResources/Population/*.cs`.
 | `cull` | none | none |
 | `rotate-x/y/z` | 0 | |
 | visibilities, `scaleonmapwithzoom`, `canfade` | true | true |
+| `mapshowdirection` | | true |
 
 ### occlusion (ours)
 

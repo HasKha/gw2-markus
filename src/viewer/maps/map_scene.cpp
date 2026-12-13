@@ -401,7 +401,7 @@ void build(
             Path path = lines->paths[i];
             path.layer = layer;
             path.colour = trail.sample_colour; // what Pathing draws a trail with on the map: never its alpha
-            path.beads = trail.anim_speed != 0.0f;
+            path.beads = trail.map_show_direction;
             out->paths.push_back(path);
         }
 

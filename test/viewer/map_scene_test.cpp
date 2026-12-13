@@ -1250,15 +1250,15 @@ TEST_CASE("map scene: beads are the trail's own lines, recoloured where they fal
     CHECK(covered == Approx(100.0f).margin(0.05));
 }
 
-TEST_CASE("map scene: a trail with animSpeed 0 has no direction, and no beads run along it") {
+TEST_CASE("map scene: no beads run along a trail with mapShowDirection off") {
     // The trail of the test above, and a second beside it that keeps its beads.
     runtime::LiveMap live;
     live.trails.push_back(trail({{420.0f, 0.0f, 500.0f}, {470.0f, 0.0f, 500.0f}, {520.0f, 0.0f, 500.0f}}));
     live.trails.back().trail.sample_colour = IM_COL32(255, 255, 255, 255);
-    live.trails.back().trail.anim_speed = 0.0f;
+    live.trails.back().trail.map_show_direction = false;
     live.trails.push_back(trail({{420.0f, 0.0f, 600.0f}, {520.0f, 0.0f, 600.0f}}));
     live.trails.back().trail.sample_colour = IM_COL32(0, 0, 0, 255);
-    live.trails.back().trail.anim_speed = -1.0f; // running backwards still has a direction
+    live.trails.back().trail.anim_speed = 0.0f; // stops its texture in the world, not its beads
     const map_scene::MapScene scene = build(live, mumble());
     REQUIRE(scene.paths.size() == 2);
     CHECK_FALSE(scene.paths[0].beads);

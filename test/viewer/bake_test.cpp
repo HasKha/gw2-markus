@@ -104,7 +104,7 @@ TEST_CASE("a trail fades at 700 and 900 unless it says otherwise", "[bake]") {
     const corpus::TempDir temp("bake_trail_fade");
     const Loaded loaded = loadXml(temp, R"(<POIs>
         <Trail type="c" trailData="a.trl"/>
-        <Trail type="c" trailData="b.trl" fadeNear="100" fadeFar="200" animSpeed="2"/>
+        <Trail type="c" trailData="b.trl" fadeNear="100" fadeFar="200" animSpeed="2" mapShowDirection="0"/>
     </POIs>)");
 
     const viewer::BakedPathables baked = viewer::bake(loaded.model);
@@ -112,10 +112,12 @@ TEST_CASE("a trail fades at 700 and 900 unless it says otherwise", "[bake]") {
     CHECK(baked.trails[0].fade_near == Approx(700.0f));
     CHECK(baked.trails[0].fade_far == Approx(900.0f));
     CHECK(baked.trails[0].anim_speed == Approx(1.0f));
+    CHECK(baked.trails[0].map_show_direction);
     CHECK(baked.trails[0].map_id == viewer::kMapUnknown); // the .trl decides, and it is unread
     CHECK(baked.trails[1].fade_near == Approx(100.0f));
     CHECK(baked.trails[1].fade_far == Approx(200.0f));
     CHECK(baked.trails[1].anim_speed == Approx(2.0f));
+    CHECK_FALSE(baked.trails[1].map_show_direction);
 }
 
 TEST_CASE("occlusion is inherited, and anything but its three values leaves it to the player", "[bake]") {
