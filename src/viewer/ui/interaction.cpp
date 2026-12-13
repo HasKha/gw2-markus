@@ -117,10 +117,9 @@ bool drawGear(
     ImTextureID gear,
     const std::string& key_name,
     achievements::Catalog* achievements) {
-    // One of Blish HUD's pixels at the Normal interface size, in UI pixels: its GetScaleRatio
-    // (see map.h). The gear is 64 of them square.
-    constexpr float kBlishPixel = 0.897f;
-    constexpr float kGearSize = 64.0f;
+    // In UI pixels, so a round number of screen pixels at the Normal interface size. Pathing's is
+    // 64 Blish HUD pixels, about 57.4 of ours (a Blish pixel is 0.897: see map_scene.cpp).
+    constexpr float kGearSize = 48.0f;
     // From SmallInteract.Paint: faint while the player moves, near whole a moment after they
     // stop, a little more under the mouse; and one turn as it shows, at 20 radians a second.
     constexpr double kSubtleDelay = 0.103;
@@ -129,7 +128,7 @@ bool drawGear(
     constexpr float kFullTurn = 6.2831853f;
 
     const behaviors::Screen::Prompt& prompt = *screen.prompt;
-    const float size = kGearSize * ui_scale * kBlishPixel;
+    const float size = kGearSize * ui_scale;
     bool clicked = false;
     ImGui::SetNextWindowPos(onScreen(settings.gear_x, settings.gear_y, ImVec2(size, size)), ImGuiCond_Always);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));

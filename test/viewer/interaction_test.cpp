@@ -135,14 +135,14 @@ TEST_CASE("the prompt is a gear whose text shows only while it is hovered, and a
         return tooltip && tooltip->Active;
     };
 
-    // 64 of Blish HUD's pixels square, by default at SmallInteract's place on this 1920×1080 screen.
+    // 48 UI pixels square, by default at SmallInteract's place on this 1920×1080 screen.
     frames.run(ImVec2(0.0f, 0.0f));
     frames.run(ImVec2(0.0f, 0.0f));
     const ImGuiWindow* gear = ImGui::FindWindowByName("##marker_prompt");
     REQUIRE(gear);
     CHECK(gear->Pos.x == Approx(1920.0f * 0.62f).margin(1.0f));
     CHECK(gear->Pos.y == Approx(1080.0f * 0.58f).margin(1.0f));
-    CHECK(gear->Size.x == Approx(64.0f * 0.897f).margin(1.0f));
+    CHECK(gear->Size.x == Approx(48.0f));
     CHECK_FALSE(tooltipShown());
 
     frames.run(centre(gear));
