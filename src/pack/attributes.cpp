@@ -88,7 +88,7 @@ const std::vector<AttributeDef>& table() {
         {"mapvisibility", "mapVisibility", kBool, kAppliesPathable, true, "1", "Draw on the full map."},
         {"minimapvisibility", "miniMapVisibility", kBool, kAppliesPathable, true, "1", "Draw on the compass/minimap."},
         // Pathing 2.0.3's: off stops the beads its maps run along a trail ([mapshowdirection].cs).
-        {"mapshowdirection", "mapShowDirection", kBool, kAppliesTrail, true, "1", "Run beads along the trail on the maps, showing its direction."},
+        {"mapshowdirection", "mapShowDirection", kBool, kAppliesTrail, true, "1", "Beads on the maps show the trail's direction."},
         {"mapdisplaysize", "mapDisplaySize", kFloat, kAppliesPoi, true, "20", "Icon size on the map."},
         {"scaleonmapwithzoom", "scaleOnMapWithZoom", kBool, kAppliesPoi, true, "1", "Scale the map icon with zoom level."},
 
