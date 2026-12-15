@@ -32,7 +32,7 @@ endif()
 FetchContent_Declare(
     good_render
     GIT_REPOSITORY https://github.com/HasKha/gw2-good-render.git
-    GIT_TAG 2d5166434c919ce6dfc5f877f3955d841898db74
+    GIT_TAG a39549a6342fb64c1df4b222c924316218c446d6
     SOURCE_SUBDIR no-cmake-here
 )
 
