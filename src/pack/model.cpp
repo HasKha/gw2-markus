@@ -146,8 +146,8 @@ size_t Pack::countByType(PathableType type) const {
         std::count_if(pathables.begin(), pathables.end(), [&](const Pathable& p) { return p.type == type && !p.grave.deleted; }));
 }
 
-void Pack::addWarning(std::string file, std::string message) {
-    warnings.push_back(Warning{std::move(file), std::move(message)});
+void Pack::addWarning(std::string file, std::string message, bool file_lost) {
+    warnings.push_back(Warning{std::move(file), std::move(message), file_lost});
 }
 
 namespace {

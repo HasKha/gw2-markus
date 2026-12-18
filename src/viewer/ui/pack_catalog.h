@@ -1,13 +1,16 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
 #include <vector>
 
+#include "viewer/live/runtime.h"
 #include "viewer/packs/catalog.h"
 #include "viewer/packs/downloads.h"
 #include "viewer/packs/library.h"
+#include "viewer/packs/registry.h"
 
 // The Marker Pack Library window: Pathing's PackRepoView and its MarkerPackHero rows — download,
 // update, keep updated, the pack's page, delete — sorted into two tabs, Installed for the packs
@@ -19,6 +22,7 @@ namespace viewer::ui::pack_catalog {
 struct Row {
     const catalog::Package* package = nullptr; // the catalog's entry, if it lists the pack
     const catalog::LocalPack* local = nullptr; // its copy on disk, if any
+    const registry::LoadedPack* loaded = nullptr; // that copy as it was read, once it has been
     catalog::State state = catalog::State::Absent;
     std::optional<catalog::Downloads::Status> download;
     bool keep_updated = true;
@@ -32,8 +36,19 @@ struct Listing {
 };
 
 // Every package of `library`'s list, with its copy in `local` if any, then every pack of `local`
-// the catalog does not list: all of them while its list is not in. The rows point into both.
-Listing list(const catalog::Library& library, const std::vector<catalog::LocalPack>& local);
+// the catalog does not list: all of them while its list is not in. The rows point into all three.
+Listing list(
+    const catalog::Library& library,
+    const std::vector<catalog::LocalPack>& local,
+    const std::vector<std::unique_ptr<runtime::InstalledPack>>& installed);
+
+// What went wrong reading a pack, as its row says it.
+struct Issues {
+    bool failed = false; // some of the pack, or all of it, is not there
+    std::string title;
+    std::vector<std::string> lines; // what cost the pack a file first; empty when all went well
+};
+Issues issuesOf(const registry::LoadedPack& loaded);
 
 // What the player asked for, and of which row.
 struct Action {

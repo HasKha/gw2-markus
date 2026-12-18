@@ -298,6 +298,8 @@ TEST_CASE("attributes with no space between them are read, warned about and save
     CHECK(*attributes.value("xpos") == "1");
     REQUIRE(original.model.warnings.size() == 1);
     CHECK(original.model.warnings[0].file == "markers.xml");
+    CHECK(original.model.warnings[0].message.find("line 5 ") != std::string::npos);
+    CHECK_FALSE(original.model.warnings[0].file_lost);
 
     const std::filesystem::path target = temp / "resaved.zip";
     saveTo(original.model, original.source.get(), target);
@@ -319,5 +321,6 @@ TEST_CASE("a file malformed in any other way is still refused whole", "[save]") 
     const Loaded loaded = load(temp / "pack");
     CHECK(loaded.model.files.empty());
     CHECK(loaded.model.categories.empty());
-    CHECK(loaded.model.warnings.size() == 1);
+    REQUIRE(loaded.model.warnings.size() == 1);
+    CHECK(loaded.model.warnings[0].file_lost);
 }

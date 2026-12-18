@@ -128,6 +128,7 @@ struct XmlFile {
 struct Warning {
     std::string file;
     std::string message;
+    bool file_lost = false; // the file was not read: nothing in it is in the pack
 };
 
 // Move-only: it owns the parsed documents the model's handles point into.
@@ -196,7 +197,7 @@ struct Pack {
     int effectiveInt(const Pathable& pathable, std::string_view key) const;
 
     size_t countByType(PathableType type) const;
-    void addWarning(std::string file, std::string message);
+    void addWarning(std::string file, std::string message, bool file_lost = false);
 
     // Creates a pathable: a new element in the document plus the model entry that indexes
     // it. Returns its index in `pathables`, or kNoIndex when there is nowhere to put it.

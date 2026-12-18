@@ -204,11 +204,17 @@ Pack loadPack(const DataSource& source) {
         std::string text;
         std::string read_error;
         if (!source.readText(entry, &text, &read_error)) {
-            loaded.addWarning(entry, "Could not read: " + read_error);
+            loaded.addWarning(entry, "Could not read: " + read_error, true);
             continue;
         }
 
         file.format = formatOf(text);
+
+        // Where a mistake is, for the author's text editor, and for a file that is all one line.
+        const auto position = [&text](ptrdiff_t offset) {
+            const auto line = 1 + std::count(text.begin(), text.begin() + std::min(offset, std::ssize(text)), '\n');
+            return "line " + std::to_string(line) + " (offset " + std::to_string(offset) + ")";
+        };
 
         // load_buffer copies, so the document owns its bytes and `text` can go away.
         file.document = std::make_unique<pugi::xml_document>();
@@ -218,14 +224,12 @@ Pack loadPack(const DataSource& source) {
         // read too, but still reported, as other readers refuse the file. Only once the strict
         // parse has failed, since it is what finds the mistake.
         if (result.status == pugi::status_bad_attribute) {
-            const ptrdiff_t at = result.offset;
+            const std::string at = position(result.offset);
             result = file.document->load_buffer(text.data(), text.size(), kParseFlags | MARKUS_PARSE_UNSPACED_ATTRIBUTES);
-            if (result) loaded.addWarning(entry, "No space between two attributes at offset " + std::to_string(at) + "; read anyway");
+            if (result) loaded.addWarning(entry, "No space between two attributes at " + at + "; read anyway");
         }
         if (!result) {
-            loaded.addWarning(
-                entry,
-                std::string("XML parse failed: ") + result.description() + " at offset " + std::to_string(result.offset));
+            loaded.addWarning(entry, std::string("XML parse failed: ") + result.description() + " at " + position(result.offset), true);
             continue;
         }
 

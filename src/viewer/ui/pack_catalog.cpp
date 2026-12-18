@@ -152,6 +152,17 @@ bool drawRow(const Row& row, Action* action) {
         }
     }
 
+    // What went wrong reading it, folded away: red when some of the pack is missing for it.
+    if (const Issues issues = row.loaded ? issuesOf(*row.loaded) : Issues{}; !issues.lines.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, issues.failed ? style::ERROR_TEXT : style::WARNING);
+        const bool expanded = style::section("issues", ICON_FA_TRIANGLE_EXCLAMATION, issues.title.c_str());
+        ImGui::PopStyleColor();
+        if (expanded) {
+            for (const std::string& line : issues.lines) ImGui::TextWrapped("%s", line.c_str());
+            ImGui::TreePop();
+        }
+    }
+
     if (row.download && !running && !row.download->error.empty()) {
         ImGui::TextColored(style::ERROR_TEXT, "Error: %s", row.download->error.c_str());
     }
@@ -187,9 +198,44 @@ void drawTab(View* view, Tab tab, const std::vector<Row>& rows, std::vector<Acti
 
 } // namespace
 
-Listing list(const catalog::Library& library, const std::vector<catalog::LocalPack>& local) {
+Issues issuesOf(const registry::LoadedPack& loaded) {
+    // A pack can have a warning for every marker in it; past these, how many more.
+    constexpr size_t kListed = 20;
+
+    Issues issues;
+    if (!loaded.error.empty()) issues.lines.push_back(loaded.error);
+    for (const bool file_lost : {true, false}) {
+        for (const pack::Warning& warning : loaded.warnings) {
+            if (issues.lines.size() == kListed) break;
+            if (warning.file_lost == file_lost) issues.lines.push_back(warning.file + ": " + warning.message);
+        }
+    }
+    const size_t count = loaded.warnings.size() + (loaded.error.empty() ? 0 : 1);
+    if (count > issues.lines.size()) issues.lines.push_back("And " + std::to_string(count - issues.lines.size()) + " more.");
+
+    issues.failed = !loaded.error.empty() || std::any_of(loaded.warnings.begin(), loaded.warnings.end(), [](const pack::Warning& warning) {
+        return warning.file_lost;
+    });
+    issues.title =
+        issues.failed ? "Error loading pack:" : "Loaded with " + std::to_string(count) + (count == 1 ? " warning:" : " warnings:");
+    return issues;
+}
+
+Listing list(
+    const catalog::Library& library,
+    const std::vector<catalog::LocalPack>& local,
+    const std::vector<std::unique_ptr<runtime::InstalledPack>>& installed) {
     Listing listing;
     const std::vector<catalog::Package>* packages = library.packages();
+
+    // By the path as spelled: both come from one listing of the folder, and asking the disk
+    // whether two paths are one file is not for every frame.
+    const auto loadedOf = [&installed](const catalog::LocalPack& pack) -> const registry::LoadedPack* {
+        const auto it = std::find_if(installed.begin(), installed.end(), [&pack](const std::unique_ptr<runtime::InstalledPack>& candidate) {
+            return candidate->loaded->path == pack.path;
+        });
+        return it == installed.end() ? nullptr : (*it)->loaded.get();
+    };
 
     // Every package in the catalog, with its copy on disk if any.
     size_t absent = 0;
@@ -198,6 +244,7 @@ Listing list(const catalog::Library& library, const std::vector<catalog::LocalPa
             Row row;
             row.package = &package;
             row.local = catalog::findLocal(package, local);
+            if (row.local) row.loaded = loadedOf(*row.local);
             row.state = catalog::state(package, row.local);
             row.download = library.downloads.status(package.file_name);
             row.keep_updated = library.keepUpdated(package.name);
@@ -212,6 +259,7 @@ Listing list(const catalog::Library& library, const std::vector<catalog::LocalPa
         if (!packages || !catalog::findPackage(pack, *packages)) {
             Row row;
             row.local = &pack;
+            row.loaded = loadedOf(pack);
             listing.rows.push_back(row);
         }
     }

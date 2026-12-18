@@ -682,7 +682,7 @@ void Session::drawMapMenu() {
 
 void Session::drawCatalog() {
     if (!windows.catalog) return;
-    const ui::pack_catalog::Listing listing = ui::pack_catalog::list(library, pack_folder.local());
+    const ui::pack_catalog::Listing listing = ui::pack_catalog::list(library, pack_folder.local(), installed.packs);
     bool retry = false;
     for (const ui::pack_catalog::Action& action :
          ui::pack_catalog::draw(&catalog_view, listing.rows, listing.status, listing.failed, &retry, &windows.catalog)) {
