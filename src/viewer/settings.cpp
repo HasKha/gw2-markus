@@ -64,6 +64,7 @@ constexpr Field<float> kFloats[] = {
     {"view_fade", &Settings::view_fade, 0.0f, 50000.0f}, // ours: up to the farthest view distance
     {"max_trail_speed", &Settings::max_trail_speed, 0.0f, 10.0f},
     {"marker_scale", &Settings::marker_scale, 0.1f, 4.0f},
+    {"combat_fade_amount", &Settings::combat_fade_amount, 0.0f, 1.0f}, // ours
     {"map_opacity", &Settings::map_opacity, 0.0f, 1.0f},
     {"minimap_opacity", &Settings::minimap_opacity, 0.0f, 1.0f},
     {"map_trail_width", &Settings::map_trail_width, 0.5f, 4.5f},

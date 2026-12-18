@@ -120,6 +120,7 @@ TEST_CASE("map and world settings start at Pathing's defaults and are kept", "[v
     CHECK(defaults.max_trail_speed == 10.0f);
     CHECK(defaults.marker_scale == 1.0f);
     CHECK(defaults.combat_fade);
+    CHECK(defaults.combat_fade_amount == 0.5f);
 
     viewer::settings::Settings settings;
     settings.map_pathables = false;
@@ -133,6 +134,7 @@ TEST_CASE("map and world settings start at Pathing's defaults and are kept", "[v
     settings.view_fade = 120.0f;
     settings.marker_scale = 1.5f;
     settings.combat_fade = false;
+    settings.combat_fade_amount = 0.75f;
     REQUIRE(viewer::settings::save(temp.path(), settings));
     const viewer::settings::Settings loaded = viewer::settings::load(temp.path());
     CHECK_FALSE(loaded.map_pathables);
@@ -146,6 +148,7 @@ TEST_CASE("map and world settings start at Pathing's defaults and are kept", "[v
     CHECK(loaded.view_fade == 120.0f);
     CHECK(loaded.marker_scale == 1.5f);
     CHECK_FALSE(loaded.combat_fade);
+    CHECK(loaded.combat_fade_amount == 0.75f);
 }
 
 TEST_CASE("a hand-edited setting out of its range is brought back into it", "[viewer][settings]") {

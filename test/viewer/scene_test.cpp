@@ -317,12 +317,16 @@ TEST_CASE("Pathing's world settings scale, fade, cap and hide what the scene dra
         CHECK(built.scene.items[1].min_size == Approx(20.0f));
     }
 
-    SECTION("max opacity, and half again in combat") {
+    SECTION("max opacity, and the combat fade over it") {
         built.options.max_opacity = 0.5f;
         built.options.in_combat = true;
         built.build(camera);
         REQUIRE(built.scene.items.size() == 2);
         CHECK(alpha(built.scene.items[1]) == 64);
+
+        built.options.combat_fade_amount = 0.25f;
+        built.build(camera);
+        CHECK(alpha(built.scene.items[1]) == 96);
 
         built.options.combat_fade = false;
         built.build(camera);

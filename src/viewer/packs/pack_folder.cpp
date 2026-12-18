@@ -77,6 +77,12 @@ std::string PackFolder::loadingStatus(const runtime::Installed& installed) const
 void PackFolder::installLoaded(runtime::Installed* installed) {
     while (std::unique_ptr<registry::LoadedPack> loaded = loader.take()) {
         if (!loaded->error.empty()) api->Log(ELogLevel_WARNING, ADDON_NAME, (util::pathText(loaded->path) + ": " + loaded->error).c_str());
+        // A pack can have one for every marker in it; the first few say what is wrong.
+        constexpr size_t kLogged = 8;
+        for (size_t i = 0; i < loaded->warnings.size() && i < kLogged; ++i) {
+            const pack::Warning& warning = loaded->warnings[i];
+            api->Log(ELogLevel_WARNING, ADDON_NAME, (util::pathText(loaded->path) + ": " + warning.file + ": " + warning.message).c_str());
+        }
         ui::fonts::require(loaded->glyphs);
         runtime::uninstall(installed, loaded->path);
         runtime::install(installed, std::move(loaded));

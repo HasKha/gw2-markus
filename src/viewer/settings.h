@@ -108,6 +108,7 @@ struct Settings {
     float max_trail_speed = 10.0f;
     float marker_scale = 1.0f;
     bool combat_fade = true;
+    float combat_fade_amount = 0.5f; // ours, WorldOptions::combat_fade_amount
 
     // Pathing's map settings (ModuleSettings.InitMapSettings), with its defaults. The
     // visibilities are map_scene::Visibility.

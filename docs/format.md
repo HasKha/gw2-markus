@@ -27,7 +27,10 @@ TmfLib keeps a POI missing `mapid` or any of `xpos`/`ypos`/`zpos`, and reads bot
 chain: `mapid` is often a category's. Pathing places a missing coordinate at 0. `hero.blish.pack` has
 679 such POIs, hidden anchors for toggles and for its scripts, which look them up by guid.
 
-pugixml parses every corpus file (937 files, 146k elements); NanoXml's leniency is not needed.
+pugixml parses every corpus file (937 files, 146k elements). Of NanoXml's leniency we need one thing:
+attributes with no space between them (`type="a"GUID="b"`), which Aixxel_HP and Aurizara_HP ship. Such a file
+is read with a parse flag patched into pugixml (`cmake/pugixml.cmake`) and gets a warning; any other mistake
+refuses the file.
 
 ### A trail's map id comes from its .trl
 

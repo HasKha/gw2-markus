@@ -213,6 +213,15 @@ Pack loadPack(const DataSource& source) {
         // load_buffer copies, so the document owns its bytes and `text` can go away.
         file.document = std::make_unique<pugi::xml_document>();
         pugi::xml_parse_result result = file.document->load_buffer(text.data(), text.size(), kParseFlags);
+
+        // Two attributes with no space between them, which Pathing reads and published packs have:
+        // read too, but still reported, as other readers refuse the file. Only once the strict
+        // parse has failed, since it is what finds the mistake.
+        if (result.status == pugi::status_bad_attribute) {
+            const ptrdiff_t at = result.offset;
+            result = file.document->load_buffer(text.data(), text.size(), kParseFlags | MARKUS_PARSE_UNSPACED_ATTRIBUTES);
+            if (result) loaded.addWarning(entry, "No space between two attributes at offset " + std::to_string(at) + "; read anyway");
+        }
         if (!result) {
             loaded.addWarning(
                 entry,

@@ -5,6 +5,7 @@
 // directory of its own and cleans up after itself.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <memory>
 #include <string>
@@ -271,4 +272,52 @@ TEST_CASE("a pack saves into a folder with a non-ASCII name", "[save][regression
     const pack::Pack created = pack::createPack("markers.xml", "markustest", "Markus Test");
     saveTo(created, nullptr, target);
     CHECK(load(target).model.categories.size() == 1);
+}
+
+TEST_CASE("attributes with no space between them are read, warned about and saved apart", "[save][regression]") {
+    // Aixxel_HP.zip and Aurizara_HP.taco each have one such tag in the one .xml they ship. NanoXml,
+    // Pathing's parser, reads it; pugixml refuses the whole file.
+    const TempDir temp("attributes_run_together");
+    corpus::writeFile(temp / "pack" / "markers.xml", R"(<OverlayData>
+  <!-- kept -->
+  <MarkerCategory name="hp" DisplayName="HP"/>
+  <POIs>
+    <POI type="hp"GUID="7wejA5wAbk6y0cisTKCbyQ=="xpos='1' ypos="2" zpos="3"/>
+    <POI type="hp" xpos="4" ypos="5" zpos="6"/>
+  </POIs>
+</OverlayData>)");
+
+    const Loaded original = load(temp / "pack");
+    REQUIRE(original.model.files.size() == 1);
+    CHECK(original.model.categories.size() == 1);
+    REQUIRE(original.model.pathables.size() == 2);
+    const pack::AttributeCollection& attributes = original.model.pathables[0].attributes;
+    REQUIRE(attributes.value("guid"));
+    CHECK(*attributes.value("guid") == "7wejA5wAbk6y0cisTKCbyQ==");
+    REQUIRE(attributes.value("xpos"));
+    CHECK(*attributes.value("xpos") == "1");
+    REQUIRE(original.model.warnings.size() == 1);
+    CHECK(original.model.warnings[0].file == "markers.xml");
+
+    const std::filesystem::path target = temp / "resaved.zip";
+    saveTo(original.model, original.source.get(), target);
+    const Loaded reopened = load(target);
+    CHECK(reopened.model.warnings.empty());
+    CHECK(reopened.model.pathables.size() == 2);
+}
+
+TEST_CASE("a file malformed in any other way is still refused whole", "[save]") {
+    const char* text = GENERATE(
+        R"(<OverlayData><MarkerCategory name="a/></OverlayData>)",
+        R"(<OverlayData><MarkerCategory name=a/></OverlayData>)",
+        R"(<OverlayData><MarkerCategory name="a"DisplayName/></OverlayData>)",
+        R"(<OverlayData><MarkerCategory name="a"></OverlayData>)");
+    INFO(text);
+    const TempDir temp("malformed");
+    corpus::writeFile(temp / "pack" / "markers.xml", text);
+
+    const Loaded loaded = load(temp / "pack");
+    CHECK(loaded.model.files.empty());
+    CHECK(loaded.model.categories.empty());
+    CHECK(loaded.model.warnings.size() == 1);
 }

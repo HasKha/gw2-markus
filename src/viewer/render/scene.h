@@ -106,7 +106,10 @@ struct WorldOptions {
     float view_fade = 200.0f;
     float max_trail_speed = 10.0f; // "Max Trail Animation Speed"
     float marker_scale = 1.0f; // "Marker Scale": iconSize and minSize
-    bool combat_fade = true; // "Fade Markers and Trails During Combat": half opacity
+    bool combat_fade = true; // "Fade Markers and Trails During Combat"
+    // Ours: how much of the opacity that fade takes away, 0 none of it and 1 all. Pathing's is
+    // always half.
+    float combat_fade_amount = 0.5f;
     bool in_combat = false; // MumbleLink's, this frame
     // Nexus's IsGameplay: false on a loading screen, where MumbleLink keeps its last frame's
     // camera, and IsMapOpen with it, while nothing of the world is on screen.

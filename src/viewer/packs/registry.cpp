@@ -92,6 +92,7 @@ LoadedPack loadPack(const std::filesystem::path& path) {
 
     pack::Pack model = pack::loadPack(*source);
     loaded.source = std::move(source);
+    loaded.warnings = std::move(model.warnings);
 
     for (const std::string& key : loaded.source->entriesWithExtension(".lua")) {
         std::string text;

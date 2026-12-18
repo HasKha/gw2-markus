@@ -47,6 +47,7 @@ bool isInside(const std::filesystem::path& path, const std::filesystem::path& fo
 struct LoadedPack {
     std::filesystem::path path;
     std::string error; // why it did not load; empty when it did
+    std::vector<pack::Warning> warnings; // the reader's: a file it could not parse is only here
     // writtenAt(path) as the load began: a pack written since is read again.
     std::filesystem::file_time_type written{};
 

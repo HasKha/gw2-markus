@@ -501,6 +501,7 @@ WorldOptions Session::worldOptions() {
     options.max_trail_speed = persisted.max_trail_speed;
     options.marker_scale = persisted.marker_scale;
     options.combat_fade = persisted.combat_fade;
+    options.combat_fade_amount = persisted.combat_fade_amount;
     options.in_combat = mumble_state.is_in_combat;
     options.in_gameplay = inGameplay();
     options.show_hidden = show_hidden;

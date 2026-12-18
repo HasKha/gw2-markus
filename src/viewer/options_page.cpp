@@ -374,6 +374,12 @@ void Session::drawOptionsPage() {
             ImGui::TreePop();
         }
         changed |= ImGui::Checkbox("Fade markers and trails during combat", &persisted.combat_fade);
+        if (persisted.combat_fade) {
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * kFieldWidthEms);
+            changed |=
+                ImGui::SliderFloat("Combat fade amount", &persisted.combat_fade_amount, 0.0f, 1.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("0 does not fade them at all, 1 hides them during combat.");
+        }
         ui::style::endDisabled();
         // Pathing's "Temporarily Show Ghost Markers": for this session only, never saved.
         ImGui::Checkbox("Show hidden markers faded, to unhide them", &show_hidden);

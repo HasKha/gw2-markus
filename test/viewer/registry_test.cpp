@@ -77,6 +77,18 @@ TEST_CASE("a pack that cannot be read says why and holds nothing", "[registry]")
     CHECK(loaded.pathables.markers.empty());
 }
 
+TEST_CASE("a pack whose .xml does not parse keeps the warning that says so", "[registry][regression]") {
+    // The pack loads, with nothing in it: without this there is no telling why.
+    const corpus::TempDir temp("registry_malformed");
+    corpus::writeFile(temp / "pack" / "markers.xml", "<OverlayData><MarkerCategory name=a/></OverlayData>");
+
+    const viewer::registry::LoadedPack loaded = viewer::registry::loadPack(temp / "pack");
+    CHECK(loaded.error.empty());
+    CHECK(loaded.categories.empty());
+    REQUIRE(loaded.warnings.size() == 1);
+    CHECK(loaded.warnings[0].file == "markers.xml");
+}
+
 TEST_CASE("a loaded pack has every trail's map from its .trl", "[registry][corpus]") {
     const std::filesystem::path path = corpus::pack("haskha_markers.zip");
     if (path.empty()) SKIP("haskha_markers.zip is not in the corpus");

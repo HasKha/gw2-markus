@@ -335,7 +335,8 @@ void buildScene(const std::vector<SceneLayer>& layers, const Camera& camera, flo
     // skips it itself (Session::render). Not on a loading screen, whatever MumbleLink still says.
     if (!camera.valid || !options.in_gameplay || !options.enabled) return;
 
-    const float settings_opacity = options.max_opacity * (options.combat_fade && options.in_combat ? 0.5f : 1.0f);
+    const float combat_opacity = options.combat_fade && options.in_combat ? 1.0f - options.combat_fade_amount : 1.0f;
+    const float settings_opacity = options.max_opacity * combat_opacity;
     const ViewBounds bounds(camera);
     std::vector<SceneItem>& markers = out->workspace.markers;
     std::vector<DepthKey>& keys = out->workspace.keys;
