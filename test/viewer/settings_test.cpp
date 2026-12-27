@@ -5,6 +5,7 @@
 #include <array>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <string>
 
 #include "corpus.h"
@@ -436,4 +437,17 @@ TEST_CASE("markers are interacted with on the game's key until the player picks 
     settings.custom_interact_key = true;
     REQUIRE(viewer::settings::save(temp.path(), settings));
     CHECK(viewer::settings::load(temp.path()).custom_interact_key);
+}
+
+TEST_CASE("each pack's vertical offset is kept, past the slider's ends too", "[viewer][settings]") {
+    const corpus::TempDir temp("settings_pack_offsets");
+    CHECK(viewer::settings::load(temp.path()).pack_offsets.empty());
+    viewer::settings::Settings settings;
+    settings.pack_offsets = {{"a.taco", 2.5f}, {"sub/b.zip", 25.0f}, {"c.zip", -3.0f}};
+    REQUIRE(viewer::settings::save(temp.path(), settings));
+    CHECK(viewer::settings::load(temp.path()).pack_offsets == settings.pack_offsets);
+
+    // What is no number is left out, and the rest read.
+    writeFile(temp / viewer::settings::FILE_NAME, R"({"pack_offsets": {"a.taco": "high", "b.zip": 1}})");
+    CHECK(viewer::settings::load(temp.path()).pack_offsets == std::map<std::string, float>{{"b.zip", 1.0f}});
 }

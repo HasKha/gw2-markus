@@ -175,6 +175,10 @@ private:
     std::future<bool> saveSettings();
     void saveStates();
     bool setClipboard(const std::string& text, const std::string& message);
+    // What settings::Settings::pack_offsets keeps `pack`'s offset under.
+    std::string packKey(const runtime::InstalledPack& pack) const;
+    // Hands the live map the saved offsets of the packs installed.
+    void applyPackOffsets();
     void replaceLiveMap(int map_id);
     void refreshLiveMap(int map_id);
     behaviors::Host behaviorHost();

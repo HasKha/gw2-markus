@@ -2,6 +2,7 @@
 
 #include <array>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -137,6 +138,11 @@ struct Settings {
     // threshold.
     bool log_slow_frames = false;
     float slow_frame_ms = 10.0f;
+
+    // Ours: how far up each pack is drawn, in the game's units, which are inches, by its path in
+    // our packs folder. A pack left where it is has no entry. Any number: the options' slider
+    // stops at 10, but a value typed into it may be past either end.
+    std::map<std::string, float> pack_offsets;
 
     // The player's GW2 API keys, one of them the one asked with. Saved as "api_keys" and
     // "api_key_selected"; a file from before them has its "api_key" read as the one key, selected.

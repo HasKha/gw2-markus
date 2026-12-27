@@ -85,6 +85,9 @@ constexpr Field<float> kFloats[] = {
 // The info box's background as saved: [r, g, b, a].
 constexpr const char* kInfoBackground = "info_background";
 
+// The packs' offsets as saved: {"<path in our packs folder>": inches}.
+constexpr const char* kPackOffsets = "pack_offsets";
+
 // The keys as saved, [{"key": ..., "account": ...}], and the selected one's index in them.
 constexpr const char* kApiKeys = "api_keys";
 constexpr const char* kApiKeySelected = "api_key_selected";
@@ -166,6 +169,11 @@ Settings load(const std::filesystem::path& folder) {
                 settings.info_background[i] = std::clamp((*saved)[i].get<float>(), 0.0f, 1.0f);
             }
         }
+        if (const auto saved = parsed->find(kPackOffsets); saved != parsed->end() && saved->is_object()) {
+            for (const auto& [pack, offset] : saved->items()) {
+                if (offset.is_number()) settings.pack_offsets[pack] = offset.get<float>();
+            }
+        }
         // Each entry with a key, in its order. A file from before the list has its one key.
         if (const auto saved = parsed->find(kApiKeys); saved != parsed->end() && saved->is_array()) {
             for (const nlohmann::json& entry : *saved) {
@@ -192,6 +200,7 @@ bool save(const std::filesystem::path& folder, const Settings& settings) {
     for (const Field<int>& field : kInts) out[field.key] = settings.*field.member;
     for (const Field<float>& field : kFloats) out[field.key] = settings.*field.member;
     out[kInfoBackground] = settings.info_background;
+    out[kPackOffsets] = settings.pack_offsets;
     nlohmann::json keys = nlohmann::json::array();
     for (const ApiKey& key : settings.api_keys.keys) keys.push_back({{"key", key.key}, {"account", key.account}});
     out[kApiKeys] = std::move(keys);

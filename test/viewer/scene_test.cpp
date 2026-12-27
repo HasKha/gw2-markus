@@ -7,6 +7,7 @@
 
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 #include <vector>
@@ -652,6 +653,61 @@ glm::vec3 middleOf(const viewer::SceneItem& item) {
 }
 
 } // namespace
+
+TEST_CASE("a pack's vertical offset moves its markers and trails up, and no other pack's", "[scene]") {
+    Built built;
+    installStraightTrail(&built, {0, -1, 2}, {0, -1, 12}, -1.0f, -1.0f);
+    viewer::BakedPathables pathables;
+    pathables.markers = {marker({0, 0, 10}, 0)};
+    viewer::BakedMarker flat = marker({0, 0, 9}, 0);
+    flat.has_rotation = true;
+    pathables.markers.push_back(flat);
+    viewer::runtime::install(&built.installed, loadedPack("moved", pathables));
+    viewer::runtime::install(&built.installed, loadedPack("other", pathables));
+
+    const viewer::Camera camera = test_camera::axisCamera();
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
+    viewer::runtime::LiveMap live = viewer::runtime::liveMap(built.installed, kMap);
+    viewer::Scene before;
+    viewer::buildScene(live, visible, camera, 0.0f, {}, everyTexture(), &before);
+    live.pack_offsets = {1.0f, 0.5f}; // the trail's pack and "moved"; "other" past the end
+    viewer::Scene after;
+    viewer::buildScene(live, visible, camera, 0.0f, {}, everyTexture(), &after);
+
+    const auto heights = [](const viewer::Scene& scene) {
+        std::vector<float> out;
+        for (const viewer::SceneItem& item : scene.items) {
+            out.push_back(item.kind == viewer::SceneItem::Kind::Billboard ? item.centre.y : middleOf(item).y);
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    const std::vector<float> was = heights(before);
+    const std::vector<float> now = heights(after);
+    REQUIRE(was.size() == 5);
+    REQUIRE(now.size() == 5);
+    // The trail at -1, then four markers at 0.
+    CHECK(was[0] == Approx(-1.0f));
+    CHECK(now[0] == Approx(0.0f).margin(1e-4));
+    CHECK(now[1] == Approx(0.0f).margin(1e-4));
+    CHECK(now[2] == Approx(0.0f).margin(1e-4));
+    CHECK(now[3] == Approx(0.5f));
+    CHECK(now[4] == Approx(0.5f));
+}
+
+TEST_CASE("fades are measured from where a pack's vertical offset puts it", "[scene]") {
+    // 30 m under the player, past fadeFar, until the offset brings it to them.
+    Built built;
+    installStraightTrail(&built, {0, -30, 2}, {0, -30, 4}, 300.0f, 400.0f);
+    const viewer::runtime::Visible visible = viewer::runtime::visibleNodes(built.installed.tree, built.states);
+    viewer::runtime::LiveMap live = viewer::runtime::liveMap(built.installed, kMap);
+    viewer::buildScene(live, visible, test_camera::axisCamera(), 0.0f, {}, everyTexture(), &built.scene);
+    CHECK(built.scene.items.empty());
+
+    live.pack_offsets = {29.0f};
+    viewer::buildScene(live, visible, test_camera::axisCamera(), 0.0f, {}, everyTexture(), &built.scene);
+    CHECK_FALSE(built.scene.items.empty());
+}
 
 TEST_CASE("a trail step is one quad, its texture repeating along it", "[scene]") {
     // As Pathing's strip has it: v runs the step's whole length, and the sampler wraps it, as

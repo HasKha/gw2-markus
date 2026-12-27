@@ -151,6 +151,13 @@ struct LiveMap {
 
     std::vector<LiveMarker> markers;
     std::vector<LiveTrail> trails;
+
+    // How far up the player has each pack drawn, in metres, by LiveMarker::pack; a pack past the
+    // end is drawn where it is, as the edited one is, whose author places it by what is drawn.
+    // Only the world scene adds it: scripts, behaviors and the maps go by the pack's own positions.
+    std::vector<float> pack_offsets;
+
+    float packOffset(size_t pack) const { return pack < pack_offsets.size() ? pack_offsets[pack] : 0.0f; }
 };
 
 // Gives a live pathable the image at `path` in pack `pack`'s files, as a script does, dropping

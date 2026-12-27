@@ -183,7 +183,9 @@ void appendLayer(
         const bool filtered = live_marker.behavior.filtered;
         if (filtered && !options.show_hidden) continue;
 
-        const float distance = glm::distance(marker.position, camera.player);
+        // Where the player has its pack put it, which everything about drawing it goes by.
+        const glm::vec3 placed = marker.position + glm::vec3(0.0f, live.packOffset(live_marker.pack), 0.0f);
+        const float distance = glm::distance(placed, camera.player);
         if (distance > options.view_distance) continue;
         // StandardMarker.GetOpacity, then the shader's fade over it. A hidden marker shown is
         // half there, whatever GetOpacity's fades; the shader's still apply.
@@ -195,7 +197,7 @@ void appendLayer(
             own_opacity * shaderFade(inches, marker.fade_near, marker.fade_far) * viewFade(inches, options);
         if (opacity <= kInvisibleOpacity) continue;
         if (!marker.has_rotation && marker.cull == Cull::Clockwise) continue;
-        const glm::vec3 position = marker.position + glm::vec3(0.0f, behaviors::bounceOffset(live_marker, seconds), 0.0f);
+        const glm::vec3 position = placed + glm::vec3(0.0f, behaviors::bounceOffset(live_marker, seconds), 0.0f);
 
         // Blish scales the unit quad by iconSize * 2, for either kind of marker. A quad that
         // size reaches at most 0.71 of it from its centre whatever way it is turned, so a
@@ -217,7 +219,7 @@ void appendLayer(
         // StandardMarker.DrawOrder: from where the marker stands, its heightOffset and bounce
         // (which BounceModifier tweens into the heightOffset) left out. Hero's pack draws
         // markers at one spot from positions that differ, and relies on this to stack them.
-        item.depth = squaredDistance(marker.position - glm::vec3(0.0f, marker.height_offset, 0.0f), camera.position);
+        item.depth = squaredDistance(placed - glm::vec3(0.0f, marker.height_offset, 0.0f), camera.position);
         item.occlusion = marker.occlusion.value_or(options.occlusion);
         if (marker.has_rotation) {
             // Fixed in the world, so it foreshortens with the viewing angle. minSize and
@@ -291,17 +293,21 @@ void appendLayer(
                 std::make_shared<const TrailRibbon>(buildRibbon(trail.geometry->segments, kTrailHalfWidth * trail.scale, trail.is_wall));
         }
         const TrailRibbon& ribbon = *live_trail.ribbon;
+        // The ribbon is built where the pack has it, and moved by the pack's offset as it is read.
+        const glm::vec3 offset(0.0f, live.packOffset(live_trail.pack), 0.0f);
         // A fade only falls with distance, so a box whose nearest point has faded out holds
         // nothing to draw.
         const auto boxShows = [&](const glm::vec3& min, const glm::vec3& max) {
-            return fadeAt(distanceToBox(camera.player, min, max)) > 0.0f && !bounds.boxOutside(min, max);
+            return fadeAt(distanceToBox(camera.player, min + offset, max + offset)) > 0.0f &&
+                   !bounds.boxOutside(min + offset, max + offset);
         };
         if (ribbon.quads.empty() || !boxShows(ribbon.min, ribbon.max)) continue;
 
         for (const TrailRibbon::Stretch& stretch : ribbon.stretches) {
             if (!boxShows(stretch.min, stretch.max)) continue;
             for (size_t i = stretch.first; i < stretch.first + stretch.count; ++i) {
-                const RibbonQuad step = scrolled(ribbon.quads[i], scroll);
+                RibbonQuad step = scrolled(ribbon.quads[i], scroll);
+                for (glm::vec3& corner : step.corners) corner += offset;
                 // A step is one quad per point and may be hundreds of metres long. Where it fades
                 // alike from where it comes nearest the player to where it goes farthest, it is
                 // drawn whole; where not, it is cut, so it shows up to fadeFar however far its

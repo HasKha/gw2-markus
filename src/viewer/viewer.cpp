@@ -399,10 +399,24 @@ bool Session::setClipboard(const std::string& text, const std::string& message) 
     return copied;
 }
 
+// By its path in our folder rather than its name, which two packs in different subfolders may share.
+std::string Session::packKey(const runtime::InstalledPack& pack) const {
+    return util::pathText(pack.loaded->path.lexically_relative(pack_folder.folder()));
+}
+
+void Session::applyPackOffsets() {
+    live_map.pack_offsets.clear();
+    for (const std::unique_ptr<runtime::InstalledPack>& pack : installed.packs) {
+        const auto saved = persisted.pack_offsets.find(packKey(*pack));
+        live_map.pack_offsets.push_back(saved != persisted.pack_offsets.end() ? inchesToMetres(saved->second) : 0.0f);
+    }
+}
+
 void Session::replaceLiveMap(int map_id) {
     // ReappearOnMapChange waits for the map, not for the packs to change under it.
     if (map_id != live_map.map_id) states.timers.mapChanged();
     live_map = runtime::liveMap(installed, map_id);
+    applyPackOffsets();
     scripts_stale = true;
     // Every entity is new, and what the old ones put on screen goes with them, as Pathing
     // unloads its entities.

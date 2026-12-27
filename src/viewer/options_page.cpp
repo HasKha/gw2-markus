@@ -7,6 +7,7 @@
 #include <imgui_stdlib.h>
 
 #include <algorithm>
+#include <format>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -193,6 +194,33 @@ void Session::drawOptionsPage() {
             } else {
                 importer.findOnWorker(import_choices.source, importPlaces(), &jobs);
             }
+        }
+
+        // A slider for each pack, its ID its place in the list: two packs may share a name.
+        if (ImGui::TreeNode("Per-pack vertical offset")) {
+            if (installed.packs.empty()) ImGui::Text("No packs installed.");
+            bool changed = false;
+            for (size_t i = 0; i < installed.packs.size(); ++i) {
+                const runtime::InstalledPack& pack = *installed.packs[i];
+                const std::string key = packKey(pack);
+                const auto saved = persisted.pack_offsets.find(key);
+                float offset = saved != persisted.pack_offsets.end() ? saved->second : 0.0f;
+                const std::string label = std::format("{}###offset{}", util::pathText(pack.loaded->path.stem()), i);
+                ImGui::SetNextItemWidth(ImGui::GetFontSize() * kFieldWidthEms);
+                if (ImGui::SliderFloat(label.c_str(), &offset, 0.0f, 100.0f, "%.2f")) {
+                    if (offset == 0.0f) {
+                        persisted.pack_offsets.erase(key);
+                    } else {
+                        persisted.pack_offsets[key] = offset;
+                    }
+                    changed = true;
+                }
+            }
+            if (changed) {
+                applyPackOffsets();
+                saveSettings();
+            }
+            ImGui::TreePop();
         }
         ImGui::TreePop();
     }
