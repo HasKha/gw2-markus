@@ -1,7 +1,11 @@
 // Select All at the foot or head of each menu of categories: what it acts on, what its box shows, and
-// what a click on it turns them to.
+// what a click on it turns them to. And the menus themselves, drawn into ImGui frames with no device:
+// which of them the mouse wheel scrolls.
 
 #include <catch2/catch_test_macros.hpp>
+
+#include <imgui.h>
+#include <imgui_internal.h>
 
 #include <set>
 #include <string>
@@ -52,6 +56,60 @@ struct Menu {
     }
     TriState state() const { return viewer::ui::main_menu::enabledOf(tree, targets(), context); }
     bool on(const std::string& id) const { return states.enabled(id, tree.nodes[tree.by_id.at(id)].default_toggle); }
+};
+
+// The menu in a popup, a frame at a time.
+class MenuFrames
+{
+public:
+    explicit MenuFrames(const viewer::ui::main_menu::Context& items)
+        : context(ImGui::CreateContext())
+        , items(items) {
+        ImGuiIO& io = ImGui::GetIO();
+        io.IniFilename = nullptr;
+        io.DisplaySize = ImVec2(1920.0f, 1080.0f);
+        io.DeltaTime = 1.0f / 60.0f;
+        unsigned char* pixels = nullptr;
+        int width = 0;
+        int height = 0;
+        io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+    }
+    ~MenuFrames() { ImGui::DestroyContext(context); }
+
+    MenuFrames(const MenuFrames&) = delete;
+    MenuFrames& operator=(const MenuFrames&) = delete;
+
+    // The mouse at `mouse`, the wheel turned by `wheel` on the first frame, then as many frames as a
+    // menu takes to open, be measured and show.
+    void run(ImVec2 mouse, float wheel = 0.0f) {
+        ImGuiIO& io = ImGui::GetIO();
+        io.MousePos = mouse;
+        io.MouseWheel = wheel;
+        for (int frame = 0; frame < 4; ++frame) {
+            ImGui::NewFrame();
+            ImGui::SetNextWindowPos(ImVec2(100.0f, 100.0f));
+            ImGui::Begin("host");
+            if (!ImGui::IsPopupOpen("menu")) ImGui::OpenPopup("menu");
+            if (ImGui::BeginPopup("menu")) {
+                popup = ImGui::GetCurrentWindow();
+                viewer::ui::main_menu::drawItems(items);
+                ImGui::EndPopup();
+            }
+            ImGui::End();
+            ImGui::Render();
+        }
+    }
+
+    // The middle of a menu's first row.
+    static ImVec2 firstRow(const ImGuiWindow* menu) {
+        return ImVec2(menu->Pos.x + menu->Size.x * 0.5f, menu->Pos.y + ImGui::GetStyle().WindowPadding.y + ImGui::GetFrameHeight() * 0.5f);
+    }
+
+    ImGuiWindow* popup = nullptr;
+
+private:
+    ImGuiContext* context;
+    const viewer::ui::main_menu::Context& items;
 };
 
 } // namespace
@@ -148,4 +206,40 @@ TEST_CASE("a menu shows its hidden categories until it closes, as Pathing's does
         show_all.begin(11);
         CHECK(show_all.menus == a);
     }
+}
+
+TEST_CASE("the wheel over a menu with nothing to scroll leaves the long one it opened from alone", "[viewer][menu][regression]") {
+    // "a", longer than the screen, whose first category has a short menu of its own.
+    Menu menu(false);
+    menu.add("a.b.x", menu.tree.by_id.at("a.b"));
+    for (int i = 0; i < 100; ++i) menu.add("a.long" + std::to_string(i), menu.tree.by_id.at("a"));
+
+    // All Markers, then "a", then "a.b", each opened by hovering the first row of the one before.
+    // ImGui names a menu's window by how deep it is.
+    MenuFrames frames(menu.context);
+    frames.run(ImVec2(0.0f, 0.0f));
+    REQUIRE(frames.popup);
+    frames.run(MenuFrames::firstRow(frames.popup));
+    const ImGuiWindow* all_markers = ImGui::FindWindowByName("##Menu_01");
+    REQUIRE(all_markers);
+    frames.run(MenuFrames::firstRow(all_markers));
+    const ImGuiWindow* long_menu = ImGui::FindWindowByName("##Menu_02");
+    REQUIRE(long_menu);
+    REQUIRE(long_menu->ScrollbarY);
+    const ImVec2 long_row = MenuFrames::firstRow(long_menu);
+    frames.run(long_row);
+    const ImGuiWindow* short_menu = ImGui::FindWindowByName("##Menu_03");
+    REQUIRE(short_menu);
+    REQUIRE_FALSE(short_menu->ScrollbarY);
+
+    frames.run(MenuFrames::firstRow(short_menu));
+    REQUIRE(ImGui::GetCurrentContext()->HoveredWindow == short_menu);
+    frames.run(MenuFrames::firstRow(short_menu), -1.0f);
+    CHECK(long_menu->Scroll.y == 0.0f);
+    CHECK(short_menu->Scroll.y == 0.0f);
+
+    // The long one still scrolls under the mouse.
+    frames.run(long_row);
+    frames.run(long_row, -1.0f);
+    CHECK(long_menu->Scroll.y > 0.0f);
 }

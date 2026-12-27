@@ -2,9 +2,11 @@
 
 #include <IconsFontAwesome7.h>
 #include <imgui.h>
-// For the rectangle of the button ImGui last saw clicked: where our icon in Nexus's bar is.
+// For the rectangle of the button ImGui last saw clicked, where our icon in Nexus's bar is, and for
+// how far a menu scrolls.
 #include <imgui_internal.h>
 
+#include <cfloat>
 #include <string>
 #include <vector>
 
@@ -46,6 +48,16 @@ bool row(const char* name, const bool* checked, bool has_children, bool* open, b
     const bool name_clicked = ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(name_min, name_max) && ImGui::IsMouseClicked(0);
     *open = ImGui::BeginMenu(name);
     return (clicked || (checked && name_clicked)) && !locked;
+}
+
+// Ends a menu, keeping the mouse wheel over it from scrolling the one it opened from. A submenu is a
+// child window, and ImGui (UpdateMouseWheel, 1.93 too) hands a child's wheel to its parent while the
+// child's ScrollMax is exactly zero. Any other value stops it there, and moves nothing: Begin works
+// ScrollMax out again before it clamps the scroll to it.
+void endMenu() {
+    float& scroll_max = ImGui::GetCurrentWindow()->ScrollMax.y;
+    if (scroll_max == 0.0f) scroll_max = FLT_MIN;
+    ImGui::EndMenu();
 }
 
 // Per child of a menu, whether it is drawn: smart categories leave out what is not on the map,
@@ -148,7 +160,7 @@ bool drawCategory(const registry::CategoryTree& tree, size_t index, bool everyth
     }
     if (open) {
         changed |= drawChildren(tree, node.children, index, everything, context);
-        ImGui::EndMenu();
+        endMenu();
     }
     ImGui::PopID();
     return changed;
@@ -204,7 +216,7 @@ void drawScriptEntry(script::Engine* engine, size_t index) {
         // Copied: a click can add entries, which moves them all.
         const std::vector<size_t> children = engine->menus()[index].children;
         for (size_t child : children) drawScriptEntry(engine, child);
-        ImGui::EndMenu();
+        endMenu();
     }
     ImGui::PopID();
 }
@@ -294,7 +306,7 @@ bool drawItems(const Context& context) {
     if (open) {
         if (context.tree->roots.empty()) ImGui::TextDisabled("No packs loaded.");
         changed |= drawChildren(*context.tree, context.tree->roots, pack::kNoIndex, false, context);
-        ImGui::EndMenu();
+        endMenu();
     }
     ImGui::PopID();
 
@@ -313,7 +325,7 @@ bool drawItems(const Context& context) {
                 for (size_t child : children) drawScriptEntry(context.scripts, child);
             }
         }
-        ImGui::EndMenu();
+        endMenu();
     }
     ImGui::PopID();
 
